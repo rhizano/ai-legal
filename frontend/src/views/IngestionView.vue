@@ -7,7 +7,6 @@ import Message from "primevue/message";
 import {
   ingestRegulation,
   ingestArticle,
-  updateRegulationStatus,
 } from "@/lib/api";
 import { errMsg } from "@/lib/errors";
 
@@ -119,29 +118,8 @@ async function submitArticle() {
   }
 }
 
-// --- Status change section ---
-const statusId = ref("");
-const newStatus = ref<string>("Dicabut");
-const statusNotice = ref<string | null>(null);
-const statusError = ref<string | null>(null);
-const statusBusy = ref(false);
-
-async function submitStatus() {
-  statusBusy.value = true;
-  statusNotice.value = null;
-  statusError.value = null;
-  try {
-    const r = await updateRegulationStatus(
-      statusId.value.trim(),
-      newStatus.value as "Aktif" | "Diubah" | "Dicabut",
-    );
-    statusNotice.value = `Status: ${r.previous_status} -> ${r.new_status}.`;
-  } catch (err) {
-    statusError.value = errMsg(err);
-  } finally {
-    statusBusy.value = false;
-  }
-}
+// The "Change Regulation_Document Status" section is hidden (not yet tested);
+// see the comment at the end of the template to restore it.
 </script>
 
 <template>
@@ -226,35 +204,10 @@ async function submitStatus() {
     </div>
   </div>
 
-  <div class="card" style="max-width: 640px">
-    <h2 class="card-title">Change Regulation_Document Status</h2>
-    <div class="form-grid">
-      <div class="form-row">
-        <InputText
-          v-model="statusId"
-          placeholder="Regulation_Document id (UUID)"
-          aria-label="Regulation id"
-          style="flex: 1; min-width: 240px"
-        />
-        <Select
-          v-model="newStatus"
-          :options="statusOptions"
-          aria-label="New status"
-          style="min-width: 160px"
-        />
-        <Button
-          label="Change status"
-          :disabled="!statusId.trim() || statusBusy"
-          :loading="statusBusy"
-          @click="submitStatus"
-        />
-      </div>
-      <Message v-if="statusNotice" severity="success" :closable="false" data-testid="status-notice">
-        {{ statusNotice }}
-      </Message>
-      <Message v-if="statusError" severity="error" :closable="false" data-testid="status-error">
-        {{ statusError }}
-      </Message>
-    </div>
-  </div>
+  <!--
+    "Change Regulation_Document Status" card hidden: not yet tested. The backend
+    endpoint (PATCH /regulations/{id}/status) and updateRegulationStatus() in
+    @/lib/api are kept; restore by re-adding the card (InputText id + Select
+    statusOptions + "Change status" Button) and its submitStatus() handler.
+  -->
 </template>
