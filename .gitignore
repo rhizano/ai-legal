@@ -1,0 +1,32 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Env
+.env
+.env.local
+
+# See backend/.gitignore and frontend/.gitignore for language-specific rules
+
+# Logs (LLM/MCP call logs contain contract text) and local databases
+*.log
+backend/logs/*.log
+*.db
+
+# Credentials: never commit
+*.pem
+*service-account*.json
+*credentials*.json
+poc-legal-review.json
+mcp.aturan.org.txt
+
+# Local uploads and cleanup backups
+backend/var/
+legal_cleanup_backup/
+
+# Agent working notes (may quote keys from local runs)
+.agents/

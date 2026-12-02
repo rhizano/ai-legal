@@ -1,0 +1,422 @@
+/* Sakai-inspired layout styles for the Legal Document Review frontend v2.
+   A fixed left sidebar + topbar + scrollable content area. */
+
+:root {
+  --sidebar-width: 15rem;
+  --topbar-height: 4rem;
+  --surface-ground: #eff3f8;
+  --surface-card: #ffffff;
+  --surface-border: #e2e8f0;
+  --text-color: #1e293b;
+  --text-muted: #64748b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  font-family:
+    Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
+  background: var(--surface-ground);
+  color: var(--text-color);
+}
+
+#app {
+  min-height: 100vh;
+}
+
+/* ---- Layout shell ---- */
+.layout-wrapper {
+  min-height: 100vh;
+}
+
+.layout-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--sidebar-width);
+  height: 100vh;
+  background: var(--surface-card);
+  border-right: 1px solid var(--surface-border);
+  display: flex;
+  flex-direction: column;
+  z-index: 40;
+  transition: transform 0.2s ease;
+  overflow-y: auto;
+}
+
+.layout-topbar {
+  position: fixed;
+  top: 0;
+  left: var(--sidebar-width);
+  right: 0;
+  height: var(--topbar-height);
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--surface-border);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1.5rem;
+  z-index: 30;
+}
+
+.layout-main {
+  margin-left: var(--sidebar-width);
+  padding-top: var(--topbar-height);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.layout-content {
+  padding: 1.5rem;
+  flex: 1;
+}
+
+.layout-footer {
+  padding: 1rem 1.5rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  border-top: 1px solid var(--surface-border);
+  background: var(--surface-card);
+}
+
+/* ---- Sidebar brand + menu ---- */
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem 1rem;
+  font-weight: 700;
+  font-size: 1rem;
+  border-bottom: 1px solid var(--surface-border);
+  color: var(--p-primary-color, #1B5E3B);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-menu {
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem 0.5rem 1rem;
+}
+
+.sidebar-section-title {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  padding: 0.8rem 0.5rem 0.3rem;
+  font-weight: 700;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  color: var(--text-color);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.9rem;
+  transition: background 0.15s ease;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-link:hover {
+  background: var(--surface-ground);
+}
+
+.sidebar-link.active {
+  background: color-mix(in srgb, var(--p-primary-color, #1B5E3B) 14%, transparent);
+  color: var(--p-primary-color, #1B5E3B);
+  font-weight: 600;
+}
+
+.sidebar-link i {
+  font-size: 1.05rem;
+  width: 1.25rem;
+  text-align: center;
+}
+
+/* ---- Topbar ---- */
+.topbar-title {
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--text-color);
+}
+
+.topbar-spacer {
+  margin-left: auto;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* ---- Content helpers ---- */
+.page-header {
+  margin-bottom: 1.25rem;
+}
+
+.page-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0 0 0.35rem;
+}
+
+.page-subtitle {
+  color: var(--text-muted);
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.card {
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.card-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 1rem;
+}
+
+.form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.form-row {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: 180px;
+}
+
+.field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.stat-grid {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.stat-box {
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  min-width: 120px;
+  background: var(--surface-card);
+}
+
+.stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.stat-label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  margin-top: 0.25rem;
+}
+
+/* Advisory banner — always visible while results are shown (Kebutuhan 23). */
+.advisory-banner {
+  position: sticky;
+  top: var(--topbar-height);
+  z-index: 20;
+  background: #fff8e1;
+  border: 1px solid #f0ad4e;
+  border-left: 4px solid #f0ad4e;
+  color: #664d03;
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  border-radius: 8px;
+  margin-bottom: 1.25rem;
+  text-align: center;
+}
+
+/* Risk badges */
+.risk-badge {
+  display: inline-block;
+  color: #fff;
+  border-radius: 4px;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.risk-red {
+  background: #d9534f;
+}
+.risk-yellow {
+  background: #f0ad4e;
+}
+.risk-green {
+  background: #1B5E3B;
+}
+.risk-unknown {
+  background: #6c757d;
+}
+
+/* Side-by-side review grid */
+.review-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  border-bottom: 1px solid var(--surface-border);
+  padding: 1rem 0;
+  align-items: start;
+}
+
+.review-col-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  font-weight: 700;
+  border-bottom: 2px solid #334155;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.clause-meta {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+
+.redline-block {
+  border-top: 1px dashed var(--surface-border);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+
+.redline-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.redline-item {
+  background: var(--surface-ground);
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  padding: 0.75rem;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+}
+
+.redline-text {
+  white-space: pre-wrap;
+  margin: 0;
+  flex: 1;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.pre-wrap {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Original document panel styling */
+.clause-original-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.original-text-container {
+  background: var(--surface-ground);
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  padding: 0.75rem;
+  font-family: 'Courier New', monospace;
+  font-size: 0.85rem;
+  overflow-x: auto;
+  flex: 1;
+}
+
+/* Dark mode support via .app-dark on <html> */
+.app-dark {
+  --surface-ground: #0f172a;
+  --surface-card: #1e293b;
+  --surface-border: #334155;
+  --text-color: #e2e8f0;
+  --text-muted: #94a3b8;
+}
+
+.app-dark body {
+  background: var(--surface-ground);
+}
+
+/* Responsive: collapse sidebar under a mobile toggle */
+@media (max-width: 991px) {
+  .layout-sidebar {
+    transform: translateX(-100%);
+  }
+  .layout-sidebar.mobile-active {
+    transform: translateX(0);
+  }
+  .layout-topbar {
+    left: 0;
+  }
+  .layout-main {
+    margin-left: 0;
+  }
+  
+  /* Stack review columns on smaller screens */
+  .review-row {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  
+  .review-col-head {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  
+  .redline-container {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+}

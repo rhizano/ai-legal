@@ -1,0 +1,1080 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Siapkan skeleton proyek dan fondasi konfigurasi": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793000999138
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001022261
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793002217944
+      }
+    ],
+    "2.1 Aktifkan ekstensi pgvector dan buat migrasi dasar": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001000562
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793002240548
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793002447959
+      }
+    ],
+    "2.2 Implementasikan model data inti Knowledge_Base": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001000904
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793002456596
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793002828837
+      }
+    ],
+    "2.3 Implementasikan model data alur review": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001001166
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793002835295
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793003288162
+      }
+    ],
+    "3.1 Implementasikan repository Audit_Log": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001001432
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793003300432
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793003772577
+      }
+    ],
+    "4.1 Implementasikan autentikasi dan middleware otorisasi": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001001709
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793003794537
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793004165960
+      }
+    ],
+    "5.1 Implementasikan validasi upload dan penyimpanan rekaman": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001001833
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793004172392
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793004604834
+      }
+    ],
+    "5.2 Implementasikan deteksi duplikat dan metadata & version control": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001001959
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793004614163
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793005279544
+      }
+    ],
+    "6.1 Implementasikan hierarchy-aware chunking": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001002096
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793005292270
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793005548933
+      }
+    ],
+    "6.2 Implementasikan embedding dan penulisan ke Hybrid_Search_Index": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001002241
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793005555337
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793006012933
+      }
+    ],
+    "6.3 Implementasikan query retrieval hybrid": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001002388
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793006018352
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793006255679
+      }
+    ],
+    "7.1 Implementasikan konfigurasi dan validasi Legal_Knowledge_API": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001002576
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793006262427
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793006570401
+      }
+    ],
+    "7.2 Implementasikan pemanggilan fetch dengan rate limit, timeout, retry": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001002759
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793006576938
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793006867017
+      }
+    ],
+    "7.3 Implementasikan penyimpanan hasil, dedup, update Status, dan sync cycle": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001002917
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793006873688
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793007266755
+      },
+      {
+        "executionId": "7802866e-c079-4b20-973d-d393dabb9e30",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793169212386
+      },
+      {
+        "executionId": "7802866e-c079-4b20-973d-d393dabb9e30",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793170382215
+      },
+      {
+        "executionId": "7802866e-c079-4b20-973d-d393dabb9e30",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793170917614
+      }
+    ],
+    "8. Checkpoint - Pastikan fondasi pengetahuan lulus uji": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001003060
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793007290055
+      }
+    ],
+    "9.1 Implementasikan penyimpanan dan indexing Approved_Document": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001003251
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793007309707
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793007644860
+      }
+    ],
+    "9.2 Implementasikan penyimpanan dan pencarian Precedent": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001003376
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793007652831
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793007985903
+      }
+    ],
+    "9.3 Implementasikan pattern matching Approved_Document & asosiasi Precedent": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001003536
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793007991634
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793008292604
+      }
+    ],
+    "10.1 Implementasikan pencarian repositori dengan filter dan pagination": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001003647
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793008306006
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793008742865
+      }
+    ],
+    "10.2 Implementasikan reusable clause library": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001003798
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793008749996
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793009272973
+      }
+    ],
+    "11.1 Implementasikan upload dan validasi Contract_Document": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001003928
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793009281158
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793009617136
+      }
+    ],
+    "11.2 Implementasikan parsing layout-aware dan OCR": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001004081
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793009626046
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793010149022
+      }
+    ],
+    "12.1 Implementasikan representasi hierarkis dan segmentasi partisi": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001004198
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793010161464
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793010439780
+      }
+    ],
+    "12.2 Implementasikan klasifikasi clause-type": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001004477
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793010448766
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793010713438
+      }
+    ],
+    "13.1 Implementasikan rekomendasi Document_Category dan lokasi penyimpanan": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001004625
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793010721256
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793011060575
+      }
+    ],
+    "13.2 Implementasikan penerapan pilihan User dan konfigurasi taksonomi": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001004777
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793011072560
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793011606805
+      }
+    ],
+    "14. Checkpoint - Pastikan parsing & klasifikasi dokumen lulus uji": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001004920
+      },
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793011614792
+      },
+      {
+        "executionId": "561100eb-d3ea-4a40-ad4e-d5221b1a959b",
+        "chatSessionId": "sess_090d4bc5-ac39-4ff0-a54a-2c5731d01d85",
+        "timestamp": 1793067238414
+      },
+      {
+        "executionId": "561100eb-d3ea-4a40-ad4e-d5221b1a959b",
+        "chatSessionId": "sess_090d4bc5-ac39-4ff0-a54a-2c5731d01d85",
+        "timestamp": 1793067362251
+      }
+    ],
+    "15.1 Implementasikan Reranking_Engine": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001005036
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067478150
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067499238
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067767556
+      }
+    ],
+    "15.2 Implementasikan orkestrasi evaluasi klausa demi klausa": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001005175
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067478265
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067772420
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793068281301
+      }
+    ],
+    "16.1 Implementasikan klasifikasi risiko dengan precedence Red_Flag": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001005303
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067478373
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793068288658
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793068845716
+      }
+    ],
+    "16.2 Implementasikan guardrail Citation anti-halusinasi dan grounding yurisdiksi": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001005440
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067478491
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793068851826
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793069237338
+      }
+    ],
+    "17.1 Implementasikan pembuatan Redline untuk Red_Flag/Yellow_Flag": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001005578
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067478657
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793069244687
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793069855901
+      }
+    ],
+    "18.1 Implementasikan perbandingan dua Contract_Document": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001005887
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067478774
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793069245626
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793069856672
+      }
+    ],
+    "18.2 Implementasikan deteksi inkonsistensi internal": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001006173
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067478858
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793069862901
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793070124460
+      }
+    ],
+    "19.1 Implementasikan ZDR guard pada konektor LLM": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001006359
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067478971
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793068852745
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793069238055
+      }
+    ],
+    "20. Checkpoint - Pastikan pipeline analisis & kerahasiaan lulus uji": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001006581
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067479046
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793070131608
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793070201266
+      }
+    ],
+    "21.1 Implementasikan API dan modifikasi temuan dengan audit": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001006740
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067479129
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793070207039
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793159434789
+      }
+    ],
+    "21.2 Implementasikan komponen UI side-by-side dan banner advisory": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001006938
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067479207
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793159870154
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793160727664
+      }
+    ],
+    "22.1 Implementasikan endpoint validasi, keputusan Redline, dan feedback": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001007095
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067479288
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793070208433
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793159438009
+      }
+    ],
+    "23.1 Implementasikan pembuatan Approval Summary dan perekaman keputusan": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001007272
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067479360
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793070209141
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793158783931
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793159465458
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793159858794
+      }
+    ],
+    "24.1 Implementasikan ekspor Audit_Report per dokumen": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001007563
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067479446
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793159871602
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793160727164
+      }
+    ],
+    "25.1 Implementasikan metrik KPI agregat dengan filter": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001007675
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067479521
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793159872377
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793160727917
+      }
+    ],
+    "25.2 Implementasikan ekspor laporan KPI": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001007788
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067479603
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793160749101
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793161396927
+      }
+    ],
+    "26.1 Wire Orkestrator Review lintas komponen": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001007899
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067479689
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793160750309
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793161897462
+      }
+    ],
+    "27. Checkpoint akhir - Pastikan seluruh test lulus": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793001008001
+      },
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793067479834
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793161908571
+      },
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793161974081
+      }
+    ],
+    "2. Definisikan skema data dan migrasi database (PostgreSQL + pgvector)": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793003288314
+      }
+    ],
+    "3. Implementasikan Audit_Log append-only sebagai fondasi lintas-komponen": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793003772825
+      }
+    ],
+    "4. Implementasikan Auth & RBAC": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793004166074
+      }
+    ],
+    "5. Implementasikan Ingestion_Engine (ingestion manual peraturan & artikel)": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793005279739
+      }
+    ],
+    "6. Implementasikan Indexer & Hybrid_Search_Index": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793006255860
+      }
+    ],
+    "7. Implementasikan Legal_Knowledge_API Integration (API client)": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793007267055
+      }
+    ],
+    "9. Implementasikan Approved_Document pattern & Precedent": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793008293184
+      }
+    ],
+    "10. Implementasikan Knowledge Management & Repository Search": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793009273250
+      }
+    ],
+    "11. Implementasikan Contract_Parser (upload, parsing, OCR)": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793010149300
+      }
+    ],
+    "12. Implementasikan segmentasi dan klasifikasi Clause": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793010714020
+      }
+    ],
+    "13. Implementasikan Document Classification & Storage Recommendation": [
+      {
+        "executionId": "0a35e2eb-17c4-4c38-bc1f-d0c4e85cc722",
+        "chatSessionId": "sess_8186a4a9-a3fe-4e31-8418-4618becfb999",
+        "timestamp": 1793011607052
+      }
+    ],
+    "15. Implementasikan Reranking_Engine dan Analysis_Engine clause-by-clause RAG": [
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793068281555
+      }
+    ],
+    "16. Implementasikan Risk Classification dan Citation/Grounding Guardrails": [
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793069237501
+      }
+    ],
+    "19. Implementasikan privasi data / Zero-Data Retention enforcement": [
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793069238157
+      }
+    ],
+    "17. Implementasikan Redline Generator": [
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793069856039
+      }
+    ],
+    "18. Implementasikan Document Comparison & deteksi inkonsistensi": [
+      {
+        "executionId": "f9e8ec8e-c6ac-441e-8041-1877c52f8daa",
+        "chatSessionId": "sess_bed68fbe-aebc-4bc4-937c-ad65a719f798",
+        "timestamp": 1793070124549
+      }
+    ],
+    "22. Implementasikan Validation Workflow Multi-Tim": [
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793159438883
+      }
+    ],
+    "23. Implementasikan Approval Summary": [
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793159859058
+      }
+    ],
+    "24. Implementasikan Audit_Report Export": [
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793160728184
+      }
+    ],
+    "21. Implementasikan Document Review Side-by-Side (frontend + API)": [
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793160728561
+      }
+    ],
+    "25. Implementasikan Reporting / Dashboard KPI": [
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793161397211
+      }
+    ],
+    "26. Integrasi end-to-end dan evaluasi kualitas": [
+      {
+        "executionId": "930148c8-d286-4d1a-98b8-f8eb3863da8d",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793161897764
+      }
+    ],
+    "7.1 Implementasikan konfigurasi dan validasi Legal_Knowledge_API (Aturan.org MCP)": [
+      {
+        "executionId": "7802866e-c079-4b20-973d-d393dabb9e30",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793169211993
+      },
+      {
+        "executionId": "7802866e-c079-4b20-973d-d393dabb9e30",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793169223773
+      },
+      {
+        "executionId": "7802866e-c079-4b20-973d-d393dabb9e30",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793169758425
+      }
+    ],
+    "7.2 Implementasikan MCP client dan tool discovery/read dengan rate limit, timeout, retry": [
+      {
+        "executionId": "7802866e-c079-4b20-973d-d393dabb9e30",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793169212227
+      },
+      {
+        "executionId": "7802866e-c079-4b20-973d-d393dabb9e30",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793169765347
+      },
+      {
+        "executionId": "7802866e-c079-4b20-973d-d393dabb9e30",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793170375534
+      }
+    ],
+    "7. Implementasikan Legal_Knowledge_API Integration — Aturan.org MCP client": [
+      {
+        "executionId": "7802866e-c079-4b20-973d-d393dabb9e30",
+        "chatSessionId": "sess_d0b0c05e-f254-4201-852d-0194aa533b62",
+        "timestamp": 1793170917953
+      }
+    ]
+  }
+}
