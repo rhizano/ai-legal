@@ -82,13 +82,16 @@ from __future__ import annotations
 
 import datetime
 import logging
+import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.authorization import AuthenticatedUser
+from app.models.chunk import Chunk
 from app.models.clause import Clause
 from app.models.contract_document import ContractDocument
 from app.models.enums import (
@@ -281,6 +284,40 @@ def _regulation_label(doc: RegulationDocument) -> str:
     return label
 
 
+_AYAT_REF = re.compile(r"dimaksud\s+pada\s+ayat\s*\((\d+)\)", re.IGNORECASE)
+
+
+def _with_referenced_ayat(session: Session, c: Candidate) -> str:
+    """Prepend the same-Pasal ayat a chunk refers to ("dimaksud pada ayat (1)").
+
+    An ayat is indexed on its own, so e.g. UU 27/2026 Pasal 82 ayat (2) ("jangka
+    waktu ... sebagaimana dimaksud pada ayat (1) paling lama 2 tahun") loses the
+    subject (PKWT) that only ayat (1) names; the judge then fails to apply it to
+    a PKWT clause. Best-effort: returns the original text on any failure.
+    """
+    refs = sorted({m.group(1) for m in _AYAT_REF.finditer(c.text or "")})
+    own = (c.ayat or "").strip("() ")
+    refs = [r for r in refs if r != own]
+    if not refs or c.source_type is not IndexSourceType.REGULATION_DOCUMENT:
+        return c.text
+    try:
+        rows = session.execute(
+            select(Chunk.ayat, Chunk.text).where(
+                Chunk.source_id == c.source_id,
+                Chunk.pasal == c.pasal,
+                Chunk.ayat.in_([f"({r})" for r in refs] + refs),
+            )
+        ).all()
+    except Exception:  # noqa: BLE001 - context is optional
+        logger.warning("Gagal memuat ayat rujukan untuk evidence", exc_info=True)
+        return c.text
+    if not rows:
+        return c.text
+    ctx = " ".join(
+        f"(konteks ayat {(a or '').strip('() ')}: {(tx or '').strip()})" for a, tx in rows
+    )
+    return f"{ctx} {c.text}"
+
 def _with_regulation_identity(
     session: Session,
     candidates: list[Candidate],
@@ -329,7 +366,8 @@ def _with_regulation_identity(
         if jurisdiction is not None and not jurisdiction.allows_record(doc):
             dropped += 1
             continue
-        enriched.append(replace(c, text=f"[{_regulation_label(doc)}] {c.text}"))
+        body = _with_referenced_ayat(session, c)
+        enriched.append(replace(c, text=f"[{_regulation_label(doc)}] {body}"))
     if dropped:
         logger.info(
             "Evidence: %d chunk dibuang (peraturan dicabut / peraturan daerah di luar domisili)",

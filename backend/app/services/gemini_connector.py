@@ -14,7 +14,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.services.embeddings import EmbeddingError
-from app.services.norm_hierarchy import HIERARCHY_ORDERING_ID
+from app.services.norm_hierarchy import HIERARCHY_ORDERING_ID, UNKNOWN_RANK
+from app.services.norm_hierarchy import rank as norm_rank
 from app.services.reranking import RankedCandidate
 from app.services.risk_classification import (
     looks_like_preamble,
@@ -37,7 +38,24 @@ def _require_https(url: str) -> str:
     return url
 
 
+_LABEL_JENIS = re.compile(r"^\[(\S+)")
+_LABEL_SINCE = re.compile(r"berlaku sejak (\d{4}-\d{2}-\d{2})")
+
+
+def _authority_key(ranked: RankedCandidate) -> tuple[int, int]:
+    """Sort key: higher-tier norm first, then newer 'berlaku sejak' first."""
+    text = ranked.candidate.text or ""
+    m = _LABEL_JENIS.match(text)
+    tier = norm_rank(m.group(1)) if m else UNKNOWN_RANK
+    s = _LABEL_SINCE.search(text[:400])
+    since = int(s.group(1).replace("-", "")) if s else 0
+    return (tier, -since)
+
+
 def _evidence_block(evidence: list[RankedCandidate]) -> str:
+    # Put the highest, newest norms first so they are never cut off by
+    # _MAX_EVIDENCE nor buried below an older/lower regulation (stable sort).
+    evidence = sorted(evidence, key=_authority_key)
     lines: list[str] = []
     for i, ranked in enumerate(evidence[:_MAX_EVIDENCE], start=1):
         c = ranked.candidate
@@ -94,6 +112,16 @@ _JUDGE_INSTRUCTIONS = (
     "conflicting_provision padanya; gunakan ketentuan yang mengubahnya bila ada "
     "di bukti. Peraturan pelaksana (PP) yang bertentangan dengan undang-undang "
     "yang lebih baru tidak berlaku sepanjang bertentangan.\n"
+    "ATURAN BATAS ANGKA (WAJIB): sebelum menilai, bandingkan angka/batas yang "
+    "diatur SEMUA bukti nasional (UU, PP, dst.) untuk hal yang sama (misalnya "
+    "jangka waktu PKWT). Jika undang-undang yang lebih tinggi/lebih baru "
+    "menetapkan batas yang lebih ketat daripada peraturan pelaksana (PP), "
+    "patokan penilaian adalah undang-undang itu; klausa yang melampaui batas "
+    "undang-undang tersebut conflicts_mandatory=true dan conflicting_provision "
+    "adalah undang-undang itu, MESKIPUN klausa sesuai dengan PP yang lebih "
+    "longgar. PP tidak dapat mengesampingkan undang-undang dengan alasan lex "
+    "specialis. Jangan pernah menyatakan klausa 'sejalan' dengan PP bila "
+    "bertentangan dengan undang-undang pada bukti.\n"
     "ATURAN PEMILIHAN SITASI (WAJIB): jika beberapa bukti yang berlaku mengatur "
     "hal yang sama, MESKIPUN isinya sejalan atau tidak saling bertentangan, "
     "conflicting_provision HARUS ketentuan dengan jenis peraturan tertinggi "
