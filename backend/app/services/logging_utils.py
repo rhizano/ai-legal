@@ -155,8 +155,25 @@ def _redact_sensitive_data(data: Any, depth: int = 0) -> Any:
         return data
 
 
+#: Default retention of the LLM/MCP call logs, in days (one week).
+DEFAULT_CALL_LOG_RETENTION_DAYS = 7
+
+
+def _call_log_retention_days() -> int:
+    """APP_CALL_LOG_RETENTION_DAYS from settings; the default if unavailable."""
+    try:
+        from app.config import get_settings  # lazy: avoid import cycles
+
+        return int(get_settings().call_log_retention_days)
+    except Exception:  # noqa: BLE001 - logging must never break the app
+        return DEFAULT_CALL_LOG_RETENTION_DAYS
+
+
 def _setup_logger(
-    name: str, log_file: str, logs_dir: str = "logs"
+    name: str,
+    log_file: str,
+    logs_dir: str = "logs",
+    retention_days: int | None = None,
 ) -> logging.Logger:
     """Set up a structured logger with JSON formatting.
     
@@ -164,6 +181,8 @@ def _setup_logger(
         name: Logger name
         log_file: Filename for the log file
         logs_dir: Directory to store logs (relative to backend root)
+        retention_days: Days of daily-rotated files to keep; ``None`` reads
+            ``APP_CALL_LOG_RETENTION_DAYS``; ``0`` disables file logging.
         
     Returns:
         Configured logger instance
@@ -182,13 +201,24 @@ def _setup_logger(
         # Create JSON formatter
         json_formatter = JsonFormatter()
 
-        # File handler with rotation
+        # These call logs are troubleshooting-only (they quote contract text):
+        # rotated daily and kept for APP_CALL_LOG_RETENTION_DAYS; 0 disables
+        # them. Token accounting (llm_token_usage) and audit_log are separate.
+        if retention_days is None:
+            retention_days = _call_log_retention_days()
+        if retention_days <= 0:
+            logger.addHandler(logging.NullHandler())
+            logger.propagate = False
+            return logger
+
         log_file_path = log_path / log_file
         try:
-            file_handler = logging.handlers.RotatingFileHandler(
+            # backupCount = number of past daily files kept besides today's.
+            file_handler = logging.handlers.TimedRotatingFileHandler(
                 str(log_file_path),
-                maxBytes=10 * 1024 * 1024,  # 10 MB
-                backupCount=5,
+                when="midnight",
+                backupCount=retention_days,
+                encoding="utf-8",
             )
             file_handler.setLevel(logging.DEBUG)
             file_handler.setFormatter(json_formatter)

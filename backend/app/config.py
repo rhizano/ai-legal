@@ -224,6 +224,9 @@ class Settings(BaseSettings):
     jurisdiction: str = "ID"
     max_upload_mb: int = 50
     audit_log_retention_days: int = 2555
+    # Retention of the troubleshooting call logs (logs/llm_calls.log,
+    # logs/mcp_calls.log; they quote contract text). Rotated daily; 0 disables.
+    call_log_retention_days: int = Field(default=7, ge=0)
 
     # Directory for durable object storage of original uploaded files. When set,
     # the app installs a filesystem-backed ObjectStorage at startup so uploaded
