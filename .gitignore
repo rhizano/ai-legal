@@ -30,3 +30,6 @@ legal_cleanup_backup/
 
 # Agent working notes (may quote keys from local runs)
 .agents/
+
+# Temporary troubleshooting / test scripts and outputs (never pushed)
+/temp/
