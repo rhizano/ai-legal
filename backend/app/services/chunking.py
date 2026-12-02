@@ -289,6 +289,49 @@ def chunk_regulation_text(text: str) -> ChunkingResult:
     return ChunkingResult(chunks=chunks, error=None)
 
 
+#: Target size of a plain-text (article) chunk, in characters.
+PLAIN_CHUNK_MAX_CHARS = 1200
+
+
+def chunk_plain_text(text: str, max_chars: int = PLAIN_CHUNK_MAX_CHARS) -> ChunkingResult:
+    """Chunk prose without a Pasal/Ayat hierarchy (e.g. a Legal_Article).
+
+    Paragraphs (blank-line separated, or single lines when there are no blank
+    lines) are packed into chunks of at most ``max_chars``; a longer paragraph
+    is split on whitespace. Each chunk is labelled ``"Bagian N"`` in ``pasal``
+    and has no Ayat. Returns an error and no chunks for empty text.
+    """
+    raw = (text or "").replace("\r\n", "\n")
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", raw) if p.strip()]
+    if len(paragraphs) <= 1:
+        paragraphs = [p.strip() for p in raw.split("\n") if p.strip()]
+    pieces: list[str] = []
+    for para in paragraphs:
+        para = " ".join(para.split())
+        while len(para) > max_chars:
+            cut = para.rfind(" ", 0, max_chars)
+            cut = cut if cut > 0 else max_chars
+            pieces.append(para[:cut].strip())
+            para = para[cut:].strip()
+        if para:
+            pieces.append(para)
+    texts: list[str] = []
+    for piece in pieces:
+        if texts and len(texts[-1]) + 1 + len(piece) <= max_chars:
+            texts[-1] = f"{texts[-1]}\n{piece}"
+        else:
+            texts.append(piece)
+    if not texts:
+        return ChunkingResult(chunks=[], error="Teks dokumen kosong.")
+    return ChunkingResult(
+        chunks=[
+            Chunk(text=t, pasal=f"Bagian {i + 1}", ayat=None, order=i)
+            for i, t in enumerate(texts)
+        ],
+        error=None,
+    )
+
+
 def chunk_regulation_text_or_raise(text: str) -> list[Chunk]:
     """Like :func:`chunk_regulation_text` but raise on an indeterminate hierarchy.
 

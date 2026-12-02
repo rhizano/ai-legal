@@ -102,6 +102,7 @@ from app.models.enums import (
     UserRole,
 )
 from app.models.finding import Finding
+from app.models.legal_article import LegalArticle
 from app.models.regulation_document import RegulationDocument
 from app.services.audit_log import Actor, AuditLogEntry, append
 from app.services.jurisdiction import ContractJurisdiction
@@ -318,6 +319,45 @@ def _with_referenced_ayat(session: Session, c: Candidate) -> str:
     )
     return f"{ctx} {c.text}"
 
+#: Prefix of a Legal_Article evidence label; the judge prompt keys on it.
+ARTICLE_LABEL_PREFIX = "ARTIKEL HUKUM (bukan peraturan; hanya bukti pendukung, jangan dikutip)"
+
+
+def _with_article_identity(session: Session, candidates: list[Candidate]) -> list[Candidate]:
+    """Label Legal_Article chunks so the judge treats them as supporting only.
+
+    A manually uploaded article is commentary, not law: it may inform the
+    judge's reasoning but must never be the conflicting/supporting provision
+    (Kebutuhan 14.3). Chunks of an article that no longer exists are dropped.
+    """
+    art_ids = {
+        c.source_id for c in candidates if c.source_type is IndexSourceType.LEGAL_ARTICLE
+    }
+    if not art_ids:
+        return candidates
+    try:
+        arts = {
+            a.id: a
+            for a in session.query(LegalArticle).filter(LegalArticle.id.in_(art_ids)).all()
+        }
+    except Exception:  # noqa: BLE001 - enrichment is best-effort, never fatal
+        logger.warning("Gagal memuat identitas artikel untuk evidence", exc_info=True)
+        return [c for c in candidates if c.source_type is not IndexSourceType.LEGAL_ARTICLE]
+    out: list[Candidate] = []
+    for c in candidates:
+        if c.source_type is not IndexSourceType.LEGAL_ARTICLE:
+            out.append(c)
+            continue
+        art = arts.get(c.source_id)
+        if art is None:
+            continue
+        meta = ", ".join(
+            x for x in (art.judul, art.sumber, str(art.tahun) if art.tahun else "") if x
+        )
+        out.append(replace(c, text=f"[{ARTICLE_LABEL_PREFIX}: {meta}] {c.text}"))
+    return out
+
+
 def _with_regulation_identity(
     session: Session,
     candidates: list[Candidate],
@@ -333,7 +373,11 @@ def _with_regulation_identity(
     With a ``jurisdiction``, a regional regulation (Perda) outside the contract
     parties' domicile is dropped from the evidence, so it can be neither judged
     on nor cited.
+
+    Legal_Article chunks are labelled as non-normative supporting material
+    (see :func:`_with_article_identity`).
     """
+    candidates = _with_article_identity(session, candidates)
     reg_ids = {
         c.source_id
         for c in candidates

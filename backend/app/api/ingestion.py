@@ -39,12 +39,14 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Response, UploadFile, status
 from pydantic import BaseModel, Field
+from sqlalchemy import delete as sa_delete
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import AuthenticatedUser, get_current_user, require_roles
 from app.db import get_db
 from app.models.enums import ContractFormat, IndexSourceType, UserRole
+from app.models.chunk import Chunk
 from app.models.legal_article import LegalArticle
 from app.services.audit_log import Actor
 from app.services.ingestion import (
@@ -345,6 +347,29 @@ async def ingest_article_endpoint(
     except (UnsupportedFormatError, FileTooLargeError, EmptyFileError) as exc:
         raise _map_validation_error(exc) from exc
 
+    # Index the article so Run Analysis can use it as supporting evidence (never
+    # as a Citation). Non-fatal, like regulation indexing.
+    try:
+        text = _extract_text_from_file(data, file.filename or "")
+        if text and text.strip():
+            index_result = index_document(
+                db,
+                text=text,
+                source_id=result.record_id,
+                source_type=IndexSourceType.LEGAL_ARTICLE,
+                actor=_actor_for(user),
+            )
+            db.commit()
+            logger.info(
+                f"Indexed article {result.record_id}: "
+                f"{index_result.chunks_added} chunks, {len(index_result.errors)} errors"
+            )
+        else:
+            logger.warning(f"No text extracted from article {file.filename}")
+    except Exception as e:
+        db.rollback()
+        logger.warning(f"Indexing failed for article {result.record_id}: {e}")
+
     return ArticleIngestionResponse(
         article_id=str(result.record_id),
         status=_status_label(result),
@@ -505,6 +530,14 @@ def delete_article_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Article {article_id} not found",
         )
+    # Chunks have no FK to the article; remove them so a deleted article is no
+    # longer used as evidence.
+    db.execute(
+        sa_delete(Chunk).where(
+            Chunk.source_type == IndexSourceType.LEGAL_ARTICLE.value,
+            Chunk.source_id == article_id,
+        )
+    )
     db.delete(article)
     db.commit()
     return {"deleted_id": str(article_id)}

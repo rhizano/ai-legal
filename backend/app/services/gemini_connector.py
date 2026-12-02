@@ -13,6 +13,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from app.models.enums import IndexSourceType
 from app.services.embeddings import EmbeddingError
 from app.services.norm_hierarchy import HIERARCHY_ORDERING_ID, UNKNOWN_RANK
 from app.services.norm_hierarchy import rank as norm_rank
@@ -26,6 +27,8 @@ from app.services.risk_classification import (
 
 _DEFAULT_TIMEOUT = 30.0
 _MAX_EVIDENCE = 8
+#: Slots within _MAX_EVIDENCE reserved for Legal_Article (supporting) evidence.
+_MAX_ARTICLE_EVIDENCE = 2
 
 
 class GeminiError(RuntimeError):
@@ -52,12 +55,27 @@ def _authority_key(ranked: RankedCandidate) -> tuple[int, int]:
     return (tier, -since)
 
 
+def _is_article(ranked: RankedCandidate) -> bool:
+    return str(getattr(ranked.candidate, "source_type", "")) == IndexSourceType.LEGAL_ARTICLE.value
+
+
+def _select_evidence(evidence: list[RankedCandidate]) -> list[RankedCandidate]:
+    """Pick at most ``_MAX_EVIDENCE`` items for the judge.
+
+    Regulations come first, highest/newest norm first (stable sort), so they are
+    never cut off nor buried below an older/lower regulation. Up to
+    ``_MAX_ARTICLE_EVIDENCE`` Legal_Article items (in relevance order) keep a
+    reserved slot at the end; otherwise they would always be cut off, since an
+    article has no norm tier.
+    """
+    articles = [r for r in evidence if _is_article(r)][:_MAX_ARTICLE_EVIDENCE]
+    regulations = sorted((r for r in evidence if not _is_article(r)), key=_authority_key)
+    return regulations[: _MAX_EVIDENCE - len(articles)] + articles
+
+
 def _evidence_block(evidence: list[RankedCandidate]) -> str:
-    # Put the highest, newest norms first so they are never cut off by
-    # _MAX_EVIDENCE nor buried below an older/lower regulation (stable sort).
-    evidence = sorted(evidence, key=_authority_key)
     lines: list[str] = []
-    for i, ranked in enumerate(evidence[:_MAX_EVIDENCE], start=1):
+    for i, ranked in enumerate(_select_evidence(evidence), start=1):
         c = ranked.candidate
         ayat = f" Ayat {c.ayat}" if getattr(c, "ayat", None) else ""
         lines.append(f"[{i}] {c.pasal}{ayat}: {c.text}")
@@ -130,6 +148,12 @@ _JUDGE_INSTRUCTIONS = (
     "jika tidak ada ketentuan nasional pada bukti yang mengatur hal tersebut; "
     "bila ada, peraturan daerah cukup dicantumkan di supporting_provisions. "
     "Rationale dan issues harus menyebut ketentuan yang dipilih itu.\n"
+    "ATURAN ARTIKEL HUKUM (WAJIB): bukti berlabel '[ARTIKEL HUKUM ...]' adalah "
+    "tulisan/analisis, BUKAN peraturan. Boleh dipakai untuk memahami dan "
+    "menjelaskan penilaian di rationale/issues, tetapi JANGAN pernah dimasukkan "
+    "ke conflicting_provision atau supporting_provisions, dan JANGAN menjadi "
+    "satu-satunya dasar conflicts_mandatory=true; pelanggaran wajib selalu "
+    "harus bersumber dari bukti peraturan.\n"
     "Green berarti klausa wajar dan dapat diterima apa adanya; jangan mencari-"
     "cari masalah kecil atau preferensi gaya bahasa.\n"
     "Jawab HANYA dengan JSON objek dengan field:\n"

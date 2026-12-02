@@ -42,7 +42,7 @@ from app.models.chunk import Chunk
 from app.models.enums import IndexSourceType
 from app.services.audit_log import Actor, AuditLogEntry, append
 from app.services.chunking import Chunk as ProducedChunk
-from app.services.chunking import chunk_regulation_text
+from app.services.chunking import chunk_plain_text, chunk_regulation_text
 from app.services.embeddings import EmbeddingProvider, get_embedding_provider
 
 #: Default PostgreSQL text-search configuration used to build the BM25/tsvector
@@ -189,7 +189,12 @@ def index_document(
     actor = actor if actor is not None else Actor(component="Indexer")
     resource_ref = f"{source_type.value}:{source_id}"
 
-    chunking = chunk_regulation_text(text)
+    # A Legal_Article is prose without Pasal/Ayat; chunk it by paragraph.
+    chunking = (
+        chunk_plain_text(text)
+        if source_type is IndexSourceType.LEGAL_ARTICLE
+        else chunk_regulation_text(text)
+    )
     if chunking.error is not None:
         # Kebutuhan 5.2: no parseable hierarchy → add nothing, record the error.
         append(

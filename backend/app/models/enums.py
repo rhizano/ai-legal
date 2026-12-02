@@ -207,11 +207,15 @@ class IndexSourceType(StrEnum):
     repository search (``app.services.knowledge_search``) already keys on, so a
     stored standard clause is retrievable on subsequent searches *and*
     identifiable as a standard-clause result (Kebutuhan 6.4, 6.1).
+
+    ``LEGAL_ARTICLE`` marks chunks of a manually uploaded Legal_Article. They are
+    supporting evidence for the risk judge only and are never a Citation.
     """
 
     REGULATION_DOCUMENT = "regulation_document"
     APPROVED_DOCUMENT = "approved_document"
     STANDARD_CLAUSE = "standard_clause"
+    LEGAL_ARTICLE = "legal_article"
 
 
 class LkaAuthMethod(StrEnum):
