@@ -17,13 +17,22 @@ services:
     image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-legal}
+      # Superuser, used only by the init script, backup and restore.
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-legal_review}
+      # Read by docker/db-init/10-app-role.sh on first start.
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-legal}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # Runs only when pgdata is empty: creates the extensions and the
+      # non-superuser role the backend uses.
+      - ./docker/db-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      # TCP check: the image's temporary init server listens on the Unix
+      # socket only, so this stays unhealthy until init scripts have finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -38,8 +47,9 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: "5432"
-      DB_USER: ${POSTGRES_USER:-legal}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Non-superuser role created by docker/db-init/10-app-role.sh.
+      DB_USER: ${POSTGRES_APP_USER:-legal}
+      DB_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env}
       DB_NAME: ${POSTGRES_DB:-legal_review}
       DB_DRIVER: postgresql+psycopg
       APP_OBJECT_STORAGE_DIR: /app/var/object_storage

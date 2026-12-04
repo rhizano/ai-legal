@@ -63,4 +63,7 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
 
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
 # One uvicorn process (analysis runs inside the request), no --reload.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# X-Forwarded-* headers are trusted only from 127.0.0.1 (uvicorn default), so
+# a client cannot choose the IP that appears in the access log. The log shows
+# the frontend container as the client.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

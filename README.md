@@ -31,6 +31,7 @@ DEPLOYMENT_LINUX.md   Panduan deployment di Linux
 DEPLOYMENT_DOCKER.md  Panduan deployment dengan Docker Compose
 DEPLOYMENT_WINDOWS.md Panduan deployment di Windows
 docker-compose.yml    Docker Compose: db (pgvector), backend, frontend
+docker/db-init/       Skrip init PostgreSQL untuk Docker (ekstensi dan role aplikasi)
 ```
 
 ## Prasyarat

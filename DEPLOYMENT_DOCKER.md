@@ -2,7 +2,8 @@
 
 Panduan ini menjalankan Legal Document Review di satu server Ubuntu (22.04/24.04) dengan Docker Compose:
 
-- **db:** PostgreSQL 16 dengan pgvector (image `pgvector/pgvector:pg16`). Ekstensi `vector` dan `pg_trgm` dibuat oleh migrasi.
+- **db:** PostgreSQL 16 dengan pgvector (image `pgvector/pgvector:pg16`). Ekstensi `vector` dan `pg_trgm` serta role aplikasi
+  dibuat oleh skrip `docker/db-init/10-app-role.sh` saat database pertama kali dijalankan.
 - **backend:** FastAPI (Python 3.11), image dibuild dari `backend/Dockerfile`.
 - **frontend:** Vue 3 yang dibuild menjadi file statis dan disajikan nginx, image dibuild dari `frontend/Dockerfile`.
 - **Layanan eksternal:** Vertex AI (LLM dan embedding) dan Aturan.org MCP (sumber regulasi).
@@ -33,6 +34,9 @@ Browser ──> nginx host (TLS, daftar IP) ──> 127.0.0.1:8080 ──> front
   meneruskan `/api/<path>` ke `http://backend:8000/<path>`.
 - Hanya port frontend yang dipublikasikan, secara default ke `127.0.0.1`. Backend dan database hanya terjangkau di jaringan internal compose.
 - Kedua image berjalan sebagai user non-root: backend dengan UID 10001, frontend dengan user `nginx` dari image `nginx-unprivileged`.
+- Backend terhubung ke database sebagai role biasa (`POSTGRES_APP_USER`, default `legal`) yang memiliki database aplikasi,
+  bukan sebagai superuser. Superuser (`POSTGRES_USER`) hanya dipakai skrip init, backup, dan pemulihan. Pembagian ini sama
+  dengan [DEPLOYMENT_LINUX.md](DEPLOYMENT_LINUX.md) bagian 3.
 - Nama volume diawali nama project compose `legal-review`, misalnya `legal-review_pgdata`.
 
 ---
@@ -75,21 +79,25 @@ Ada dua file konfigurasi. Keduanya tidak boleh di-commit.
 ```bash
 cp .env.docker.example .env
 openssl rand -hex 24          # salin hasilnya ke POSTGRES_PASSWORD
+openssl rand -hex 24          # salin hasil kedua ke POSTGRES_APP_PASSWORD
 nano .env
 ```
 
 | Variabel | Default | Keterangan |
 |---|---|---|
-| `POSTGRES_PASSWORD` | kosong | **Wajib.** Compose berhenti dengan pesan `set POSTGRES_PASSWORD in .env` bila kosong. |
-| `POSTGRES_USER` / `POSTGRES_DB` | `legal` / `legal_review` | Dibuat saat database pertama kali dijalankan |
+| `POSTGRES_PASSWORD` | kosong | **Wajib.** Password superuser. Compose berhenti dengan pesan `set POSTGRES_PASSWORD in .env` bila kosong. |
+| `POSTGRES_APP_PASSWORD` | kosong | **Wajib.** Password role aplikasi yang dipakai backend. Gunakan nilai yang berbeda dari `POSTGRES_PASSWORD`. |
+| `POSTGRES_USER` | `postgres` | Superuser, hanya untuk skrip init, backup, dan pemulihan |
+| `POSTGRES_APP_USER` | `legal` | Role biasa (bukan superuser) pemilik database, dipakai backend. Harus berbeda dari `POSTGRES_USER`. |
+| `POSTGRES_DB` | `legal_review` | Nama database aplikasi |
 | `GCP_SA_KEY_FILE` | `./secrets/gcp-sa.json` | Path kunci GCP di host (bagian 4) |
 | `FRONTEND_BIND_ADDRESS` | `127.0.0.1` | Alamat host untuk port frontend (bagian 7) |
 | `FRONTEND_PORT` | `8080` | Port host untuk UI dan `/api` |
 | `VITE_DEPLOYMENT_MODE` | `on_cloud` | Mode yang tampil di UI, ditetapkan saat build image |
 | `RUN_MIGRATIONS` | `true` | Menjalankan `alembic upgrade head` setiap backend start |
 
-`POSTGRES_USER`, `POSTGRES_PASSWORD`, dan `POSTGRES_DB` hanya dipakai saat volume `pgdata` masih kosong.
-Mengubahnya setelah itu tidak mengganti password di database yang sudah ada.
+Semua variabel `POSTGRES_*` hanya dipakai saat volume `pgdata` masih kosong (skrip `docker/db-init/10-app-role.sh` juga
+hanya berjalan saat itu). Mengubahnya setelah itu tidak mengganti user atau password di database yang sudah ada.
 
 ### 3.2 `backend/.env`
 
@@ -128,7 +136,7 @@ Nilai berikut **ditimpa** oleh `docker-compose.yml`, jadi isinya di `backend/.en
 
 | Variabel | Nilai di container |
 |---|---|
-| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_DRIVER` | `db`, `5432`, dan nilai `POSTGRES_*` dari `.env` root |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_DRIVER` | `db`, `5432`, lalu `POSTGRES_APP_USER`, `POSTGRES_APP_PASSWORD`, dan `POSTGRES_DB` dari `.env` root |
 | `APP_OBJECT_STORAGE_DIR` | `/app/var/object_storage` (volume `object_storage`) |
 | `LLM_CLOUD_CREDENTIALS_FILE` | `/run/secrets/gcp-sa.json` (file dari `GCP_SA_KEY_FILE`) |
 
@@ -186,9 +194,11 @@ Build pertama memerlukan beberapa menit (mengunduh base image, `uv sync`, `npm c
 
 Urutan start diatur oleh healthcheck:
 
-1. `db` start dan menunggu `pg_isready`.
-2. `backend` start setelah `db` sehat. Entrypoint menjalankan `alembic upgrade head` dulu, lalu uvicorn.
-   Migrasi pertama membuat ekstensi `vector` dan `pg_trgm`. `POSTGRES_USER` di image resmi adalah superuser, jadi tidak perlu langkah manual.
+1. `db` start. Pada start pertama (volume `pgdata` kosong), skrip `docker/db-init/10-app-role.sh` berjalan sebagai superuser:
+   membuat ekstensi `vector` dan `pg_trgm` (ekstensi `vector` hanya bisa dibuat superuser), lalu role `POSTGRES_APP_USER`
+   sebagai pemilik database dan schema `public`. Healthcheck `pg_isready` lewat TCP baru lolos setelah skrip ini selesai.
+2. `backend` start setelah `db` sehat. Entrypoint menjalankan `alembic upgrade head` dulu (sebagai role aplikasi), lalu uvicorn.
+   Migrasi pertama memakai `CREATE EXTENSION IF NOT EXISTS`, jadi tidak perlu hak superuser karena ekstensinya sudah ada.
 3. `frontend` start setelah `/health` backend menjawab.
 
 Kolom `STATUS` di `docker compose ps` harus `healthy` untuk ketiga container. Jika backend gagal start, lihat
@@ -213,6 +223,11 @@ Lalu buka aplikasi lewat hostname di bagian 7 (atau lewat tunnel SSH: `ssh -L 80
 2. Membuka langsung URL halaman dalam (misalnya `/review`) tidak menghasilkan 404.
 3. Unggah satu kontrak `.docx` dan jalankan **Run Analysis**. Semua klausa selesai tanpa pesan
    "Analisis selesai: N klausa, N gagal" untuk seluruh klausa.
+
+Langkah 3 adalah **uji penerimaan** deployment. Langkah ini yang pertama kali menguji dari dalam container: membaca file kunci GCP
+(pemilik UID 10001, mode 400), koneksi HTTPS keluar ke Vertex AI dan ke Aturan.org, serta penulisan ke volume `object_storage`.
+Uji sebelum rilis hanya memakai kunci tiruan, jadi jangan anggap deployment selesai sebelum langkah ini berhasil. Jika gagal,
+lihat `docker compose logs backend` dan baris Vertex AI dan "Semua klausa gagal" di bagian 12.
 
 Halaman dokumentasi API (`/docs`) tidak berfungsi lewat `/api`, karena halaman itu memuat `/openapi.json` tanpa prefix.
 Spesifikasi API tetap bisa diambil dari `/api/openapi.json`.
@@ -332,7 +347,7 @@ Yang harus di-backup:
 
 1. **Database.** Berisi analisis, validasi, keputusan approval, dan audit log.
    ```bash
-   docker compose exec -T db pg_dump -U legal -Fc legal_review > backup_$(date +%F).dump
+   docker compose exec -T db pg_dump -U postgres -Fc legal_review > backup_$(date +%F).dump
    ```
 2. **Object storage** (volume `legal-review_object_storage`). File kontrak asli; database hanya menyimpan referensinya.
    ```bash
@@ -341,15 +356,15 @@ Yang harus di-backup:
    ```
 3. **`.env`, `backend/.env`, dan `secrets/gcp-sa.json`.** Simpan di tempat terpisah dan terenkripsi.
 
-Ganti `legal` dan `legal_review` jika `POSTGRES_USER` atau `POSTGRES_DB` diubah.
+Backup dan pemulihan memakai superuser. Ganti `postgres` dan `legal_review` jika `POSTGRES_USER` atau `POSTGRES_DB` diubah.
 
 Pemulihan (database dan object storage harus berasal dari waktu backup yang sama):
 
 ```bash
 docker compose stop backend frontend
 
-# Database: hapus isi lama lalu pulihkan dari dump
-docker compose exec -T db pg_restore -U legal -d legal_review --clean --if-exists < backup_YYYY-MM-DD.dump
+# Database: hapus isi lama lalu pulihkan dari dump. Kepemilikan objek (role aplikasi) ikut dipulihkan.
+docker compose exec -T db pg_restore -U postgres -d legal_review --clean --if-exists < backup_YYYY-MM-DD.dump
 
 # Object storage
 docker run --rm -v legal-review_object_storage:/data -v "$PWD":/backup alpine \
@@ -384,14 +399,15 @@ docker compose exec backend ls -l /app/logs
 
 | Gejala | Penyebab umum | Tindakan |
 |---|---|---|
-| `set POSTGRES_PASSWORD in .env` | `.env` root belum dibuat atau `POSTGRES_PASSWORD` kosong | Ikuti bagian 3.1 |
+| `set POSTGRES_PASSWORD in .env` atau `set POSTGRES_APP_PASSWORD in .env` | `.env` root belum dibuat atau password kosong | Ikuti bagian 3.1 |
 | `env file .../backend/.env not found` | `backend/.env` belum dibuat | Ikuti bagian 3.2 |
 | `bind source path does not exist` | File kunci GCP tidak ada di `GCP_SA_KEY_FILE` | Ikuti bagian 4 |
 | Semua halaman menjawab 401 | `APP_ENVIRONMENT` bukan `development` | Set `development` di `backend/.env`, lalu `docker compose up -d backend` |
 | Menu Role kosong | `/api/auth/dev-roles` menjawab 404 (bukan development) atau backend tidak terjangkau | Cek `APP_ENVIRONMENT` dan `docker compose ps` |
-| `database: unavailable` | Container `db` mati, atau password di volume `pgdata` berbeda dengan `POSTGRES_PASSWORD` | `docker compose ps`, `docker compose logs db`. Password lama tetap berlaku sampai diubah dengan `ALTER USER` di database. |
+| `database: unavailable`, atau `password authentication failed for user "legal"` di log backend | Container `db` mati, atau password di volume `pgdata` berbeda dengan `POSTGRES_APP_PASSWORD` | `docker compose ps`, `docker compose logs db`. Password lama tetap berlaku sampai diubah: `docker compose exec db psql -U postgres -c "ALTER ROLE legal PASSWORD 'password-baru'"`. |
+| Log `db` memuat `POSTGRES_APP_USER must differ from POSTGRES_USER`, lalu backend gagal dengan `role "..." does not exist` | Kedua nama user sama. Skrip init berhenti, `db` di-restart dan berjalan tanpa role aplikasi karena init tidak diulang. | Pakai nama berbeda di `.env`, hapus volume `pgdata` yang setengah jadi (`docker compose down`, lalu `docker volume rm legal-review_pgdata`, hanya pada instalasi baru tanpa data), lalu `docker compose up -d` |
 | Vertex AI gagal, `Permission denied` atau `Is a directory` pada `/run/secrets/gcp-sa.json` | Pemilik file bukan UID 10001, atau path kunci berupa folder | Ulangi bagian 4 |
-| Upload ditolak (413) | File lebih besar dari 50 MB, atau `client_max_body_size` di nginx host lebih kecil | Samakan dengan `APP_MAX_UPLOAD_MB` di nginx host dan `frontend/nginx.conf` |
+| Upload ditolak (413) | File lebih besar dari 50 MB, atau `client_max_body_size` di nginx host lebih kecil | Samakan dengan `APP_MAX_UPLOAD_MB` di nginx host dan `frontend/nginx.conf`. `frontend/nginx.conf` ikut dibuild ke image, jadi setelah mengubahnya jalankan `docker compose up -d --build frontend`. Perubahan `APP_MAX_UPLOAD_MB` berlaku setelah `docker compose up -d backend`. |
 | `/api/...` menjawab 502 atau 504 | Backend belum sehat atau sedang restart; 504 berarti request lebih dari 300 detik | `docker compose ps`, `docker compose logs backend` |
 | `port is already allocated` | Port `FRONTEND_PORT` sudah dipakai proses lain | Ganti `FRONTEND_PORT` di `.env`, sesuaikan `proxy_pass` di nginx host |
 | `404 Publisher model ... not found` | Model tidak tersedia di `LLM_CLOUD_LOCATION` | Ikuti model terverifikasi di `backend/.env.example` |
