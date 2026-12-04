@@ -1,0 +1,83 @@
+# Legal Document Review on a single Docker host.
+#
+#   cp .env.docker.example .env          # Docker-level variables (this file reads them)
+#   cp backend/.env.example backend/.env # backend settings (APP_*, LLM_*)
+#   docker compose up -d --build
+#
+# See DEPLOYMENT_DOCKER.md.
+#
+# Only the frontend port is published. The frontend nginx serves the SPA and
+# proxies /api/* to the backend over the internal compose network, so the
+# backend and the database need no published ports.
+
+name: legal-review
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-legal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-legal_review}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./backend
+    image: legal-review-backend:latest
+    restart: unless-stopped
+    # APP_* and LLM_* settings, as documented in backend/.env.example.
+    env_file: ./backend/.env
+    # These win over env_file.
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:-legal}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DB_NAME: ${POSTGRES_DB:-legal_review}
+      DB_DRIVER: postgresql+psycopg
+      APP_OBJECT_STORAGE_DIR: /app/var/object_storage
+      LLM_CLOUD_CREDENTIALS_FILE: /run/secrets/gcp-sa.json
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+    volumes:
+      - object_storage:/app/var/object_storage
+      - backend_logs:/app/logs
+      # GCP service-account key. create_host_path: false makes compose fail
+      # if the file is missing instead of creating an empty directory there.
+      - type: bind
+        source: ${GCP_SA_KEY_FILE:-./secrets/gcp-sa.json}
+        target: /run/secrets/gcp-sa.json
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_DEPLOYMENT_MODE: ${VITE_DEPLOYMENT_MODE:-on_cloud}
+    image: legal-review-frontend:latest
+    restart: unless-stopped
+    # Bound to 127.0.0.1 by default: ports published by Docker bypass ufw on
+    # Ubuntu, and the app has no production login. Put a host reverse proxy
+    # with TLS and an IP allowlist in front (DEPLOYMENT_DOCKER.md section 7).
+    ports:
+      - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  object_storage:
+  backend_logs:

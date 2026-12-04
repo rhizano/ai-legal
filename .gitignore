@@ -23,6 +23,8 @@ backend/logs/*.log
 *credentials*.json
 poc-legal-review.json
 mcp.aturan.org.txt
+# Docker: GCP key mounted by docker-compose.yml (./secrets/gcp-sa.json)
+/secrets/
 
 # Local uploads and cleanup backups
 backend/var/

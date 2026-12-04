@@ -28,7 +28,9 @@ frontend/             Aplikasi Vue 3 + Vite (satu aplikasi)
 docs/                 Dokumentasi teknis, requirement, dan panduan peran
 .kiro/                Steering dan spec untuk Kiro
 DEPLOYMENT_LINUX.md   Panduan deployment di Linux
+DEPLOYMENT_DOCKER.md  Panduan deployment dengan Docker Compose
 DEPLOYMENT_WINDOWS.md Panduan deployment di Windows
+docker-compose.yml    Docker Compose: db (pgvector), backend, frontend
 ```
 
 ## Prasyarat
@@ -149,9 +151,10 @@ npm run build
 ## Deployment
 
 - Linux (systemd dan nginx): [DEPLOYMENT_LINUX.md](DEPLOYMENT_LINUX.md)
+- Docker (Docker Compose: PostgreSQL + pgvector, backend, frontend nginx): [DEPLOYMENT_DOCKER.md](DEPLOYMENT_DOCKER.md)
 - Windows (Windows Service dengan NSSM dan Caddy atau IIS): [DEPLOYMENT_WINDOWS.md](DEPLOYMENT_WINDOWS.md)
 
-Baca bagian "Batasan yang harus diketahui" di kedua panduan sebelum deployment.
+Baca bagian "Batasan yang harus diketahui" di panduan yang dipakai sebelum deployment.
 
 ## Dokumentasi
 
