@@ -32,6 +32,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.api.contracts import get_analysis_session_factory
 from app.api.contracts import router as contracts_router
 from app.auth import AUTH_REQUIRED_MESSAGE, get_auth_backend
 from app.auth.dependencies import StaticTokenAuthBackend, build_authenticated_user
@@ -232,6 +233,9 @@ class FakeSession:
 
     def rollback(self) -> None:
         self.rollbacks += 1
+
+    def close(self) -> None:
+        pass
 
 
 def _contract_with_clauses(clauses: list[Clause]) -> ContractDocument:
@@ -497,6 +501,8 @@ def _app_with_overrides(session: FakeSession, backend: StaticTokenAuthBackend) -
     app.include_router(contracts_router)
     app.dependency_overrides[get_db] = lambda: session
     app.dependency_overrides[get_auth_backend] = lambda: backend
+    # Background jobs open their own session; hand them the same fake.
+    app.dependency_overrides[get_analysis_session_factory] = lambda: (lambda: session)
     return app
 
 
@@ -538,8 +544,19 @@ def test_analyze_endpoint_returns_analysis_id_and_status() -> None:
         engine.rerank = original_rerank
         engine.classify = original_classify
 
-    assert resp.status_code == 200
-    body = resp.json()
+    assert resp.status_code == 202
+    assert resp.json() == {"contract_id": str(contract.id), "status": "running"}
+
+    # TestClient finishes background tasks before returning, so the run is done.
+    status_resp = client.get(
+        f"/contracts/{contract.id}/analysis-status",
+        headers={"Authorization": "Bearer legal-token"},
+    )
+    assert status_resp.status_code == 200
+    state = status_resp.json()
+    assert state["running"] is False
+    assert state["last_error"] is None
+    body = state["last_result"]
     assert body["status"] == "completed"
     assert body["contract_id"] == str(contract.id)
     assert body["clauses_total"] == 2
@@ -581,13 +598,15 @@ def _stub_engine_seams(monkeypatch: pytest.MonkeyPatch, retrieve_calls: list[str
 
 
 def _analyze_via_endpoint(session: FakeSession, contract_id: uuid.UUID) -> dict:
+    """Start a run, let the background job finish, and return its result summary."""
     client = TestClient(_app_with_overrides(session, _endpoint_backend()))
-    resp = client.post(
-        f"/contracts/{contract_id}/analyze",
-        headers={"Authorization": "Bearer legal-token"},
-    )
-    assert resp.status_code == 200
-    return resp.json()
+    headers = {"Authorization": "Bearer legal-token"}
+    resp = client.post(f"/contracts/{contract_id}/analyze", headers=headers)
+    assert resp.status_code == 202
+    state = client.get(f"/contracts/{contract_id}/analysis-status", headers=headers).json()
+    assert state["running"] is False
+    assert state["last_error"] is None, state["last_error"]
+    return state["last_result"]
 
 
 def test_analyze_endpoint_second_run_is_full_rerun(
@@ -683,6 +702,33 @@ def test_analyze_endpoint_retries_only_the_error_finding(
     assert failed not in session.findings
 
 
+def test_all_clauses_analyzed_requires_a_successful_finding_for_every_clause() -> None:
+    from app.api.contracts import _all_clauses_analyzed
+
+    clauses = [_clause(order_index=i, text=f"Pasal {i + 1}") for i in range(2)]
+    contract = _contract_with_clauses(clauses)
+    session = FakeSession(contract)
+    assert _all_clauses_analyzed(session, contract) is False  # no findings yet
+
+    def _finding(clause: Clause, *, error: bool) -> Finding:
+        f = Finding(
+            clause_id=clause.id,
+            risk_classification=RiskClassification.GREEN_FLAG.value,
+            no_legal_basis=False,
+            evaluation_error=error,
+            used_chunk_refs=[],
+            issues=[],
+        )
+        f.id = uuid.uuid4()
+        return f
+
+    session.findings.extend([_finding(clauses[0], error=False), _finding(clauses[1], error=True)])
+    assert _all_clauses_analyzed(session, contract) is False  # one failed
+
+    session.findings[1].evaluation_error = False
+    assert _all_clauses_analyzed(session, contract) is True
+
+
 def test_analyze_endpoint_requires_authentication() -> None:
     contract = _contract_with_clauses([_clause()])
     session = FakeSession(contract)
@@ -713,7 +759,9 @@ def test_analyze_endpoint_unknown_contract_returns_404() -> None:
     assert resp.status_code == 404
 
 
-def test_analyze_endpoint_unparsed_contract_returns_409() -> None:
+def test_analyze_endpoint_unparsed_contract_reports_error_in_status() -> None:
+    # No Clauses and no stored bytes: the background parse step fails, and the
+    # failure is reported through the status endpoint instead of the 202 response.
     contract = _contract_with_clauses([])
     session = FakeSession(contract)
     backend = StaticTokenAuthBackend()
@@ -723,10 +771,32 @@ def test_analyze_endpoint_unparsed_contract_returns_409() -> None:
     )
     app = _app_with_overrides(session, backend)
     client = TestClient(app)
+    headers = {"Authorization": "Bearer legal-token"}
 
-    resp = client.post(
-        f"/contracts/{contract.id}/analyze",
-        headers={"Authorization": "Bearer legal-token"},
-    )
+    resp = client.post(f"/contracts/{contract.id}/analyze", headers=headers)
+    assert resp.status_code == 202
+
+    state = client.get(f"/contracts/{contract.id}/analysis-status", headers=headers).json()
+    assert state["running"] is False
+    assert state["last_result"] is None
+    assert state["last_error"]
+
+
+def test_analyze_endpoint_rejects_second_start_while_running() -> None:
+    import app.services.analysis_jobs as analysis_jobs
+
+    contract = _contract_with_clauses([_clause()])
+    session = FakeSession(contract)
+    backend = _endpoint_backend()
+    analysis_jobs.try_start(contract.id)  # simulate an active run
+    try:
+        client = TestClient(_app_with_overrides(session, backend))
+        resp = client.post(
+            f"/contracts/{contract.id}/analyze",
+            headers={"Authorization": "Bearer legal-token"},
+        )
+    finally:
+        analysis_jobs.finish(contract.id, error="reset")
 
     assert resp.status_code == 409
+    assert session.findings == []

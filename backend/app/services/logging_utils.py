@@ -245,6 +245,56 @@ def _setup_logger(
 _llm_logger: Optional[logging.Logger] = None
 _mcp_logger: Optional[logging.Logger] = None
 
+# Console announcement of external calls (Vertex AI and Aturan.org) at INFO, so
+# the backend terminal shows each call during Run Analysis. Only metadata is
+# printed (operation, model or tool, status, latency, token counts), never the
+# contract text. The file loggers above stay separate and do not propagate here.
+_external_console = logging.getLogger("legal.external_calls")
+if not _external_console.handlers:
+    _console_handler = logging.StreamHandler()  # stderr, as uvicorn logs do
+    _console_handler.setFormatter(
+        logging.Formatter("%(asctime)s %(levelname)s [external] %(message)s")
+    )
+    _external_console.addHandler(_console_handler)
+    _external_console.setLevel(logging.INFO)
+    _external_console.propagate = False
+
+
+def _announce_llm_call(
+    operation: str,
+    model: str,
+    status: str,
+    latency_ms: float,
+    output_data: Any,
+    error: str | None,
+) -> None:
+    usage = output_data.get("usage") if isinstance(output_data, dict) else None
+    tokens = ""
+    if isinstance(usage, dict):
+        tokens = f" tokens_in={usage.get('input', 0)} tokens_out={usage.get('output', 0)}"
+    message = (
+        f"Pemanggilan Vertex AI: operation={operation} model={model} "
+        f"status={status} latency={latency_ms:.0f} ms{tokens}"
+    )
+    if error:
+        message += f" error={error}"
+    _external_console.info(message)
+
+
+def _announce_mcp_call(
+    tool_name: str,
+    status: str,
+    latency_ms: float,
+    error: str | None,
+) -> None:
+    message = (
+        f"Pemanggilan Aturan.org MCP: tool={tool_name} status={status} "
+        f"latency={latency_ms:.0f} ms"
+    )
+    if error:
+        message += f" error={error}"
+    _external_console.info(message)
+
 
 def get_llm_logger() -> logging.Logger:
     """Get or create the LLM calls logger.
@@ -361,6 +411,7 @@ def log_llm_call(
             record.error = error
 
         logger.handle(record)
+        _announce_llm_call(operation, model, status, latency_ms, output_data, error)
     except Exception as e:
         # Logging errors should never crash the application
         print(f"Error logging LLM call: {e}")
@@ -421,6 +472,10 @@ def log_mcp_call(
             record.error = error
 
         logger.handle(record)
+        # Only real HTTP calls to the MCP server; the client's build/cache events
+        # use another provider label and are not announced.
+        if provider == "http_mcp":
+            _announce_mcp_call(tool_name, status, latency_ms, error)
     except Exception as e:
         # Logging errors should never crash the application
         print(f"Error logging MCP call: {e}")

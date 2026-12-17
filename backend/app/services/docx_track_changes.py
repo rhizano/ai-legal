@@ -71,6 +71,9 @@ class TrackContext:
 
     author: str = "Erajaya Legal Review (AI)"
     date: str = field(default_factory=lambda: word_now())
+    #: Highlight inserted text yellow. Off for the final document, whose
+    #: insertions are accepted and must look like the surrounding text.
+    highlight_insertions: bool = True
     _ids: itertools.count = field(default_factory=lambda: itertools.count(9000))
 
     def mark(self, tag: str):
@@ -251,7 +254,13 @@ def track_replace_paragraph(ctx: TrackContext, paragraph: Paragraph, new_text: s
             el = _wrap(
                 ctx,
                 "w:ins",
-                [_make_run(_rpr_of(source) if source is not None else None, text, highlight=True)],
+                [
+                    _make_run(
+                        _rpr_of(source) if source is not None else None,
+                        text,
+                        highlight=ctx.highlight_insertions,
+                    )
+                ],
             )
             new_children.append(el)
             changed.append(el)
@@ -271,7 +280,9 @@ def _track_replace_complex(ctx: TrackContext, p, new_text: str) -> list:
     first = next(iter(p.iter(qn("w:r"))), None)
     if first is not None:
         rpr = _rpr_of(first)
-    el = _wrap(ctx, "w:ins", [_make_run(rpr, new_text.strip(), highlight=True)])
+    el = _wrap(
+        ctx, "w:ins", [_make_run(rpr, new_text.strip(), highlight=ctx.highlight_insertions)]
+    )
     p.append(el)
     changed.append(el)
     return changed
@@ -324,7 +335,9 @@ def track_insert_paragraph(
         new_p.append(copy.deepcopy(src_ppr))
     first = next(iter(src.iter(qn("w:r"))), None)
     rpr = _rpr_of(first) if first is not None else None
-    el = _wrap(ctx, "w:ins", [_make_run(rpr, text.strip(), highlight=True)])
+    el = _wrap(
+        ctx, "w:ins", [_make_run(rpr, text.strip(), highlight=ctx.highlight_insertions)]
+    )
     new_p.append(el)
     _mark_paragraph(ctx, new_p, "w:ins")
     if before:
@@ -424,8 +437,160 @@ def _top_child(el, p):
     return node
 
 
+# ---------------------------------------------------------------------------
+# Accept all revisions / remove comments (final, clean document)
+# ---------------------------------------------------------------------------
+
+
+#: Property-change records: accepting a revision keeps the new properties.
+_PROPERTY_CHANGES = (
+    "rPrChange", "pPrChange", "sectPrChange", "tblPrChange", "tblPrExChange",
+    "trPrChange", "tcPrChange", "tblGridChange", "numberingChange",
+)
+_MOVE_RANGES = ("moveFromRangeStart", "moveFromRangeEnd", "moveToRangeStart", "moveToRangeEnd")
+#: Paragraph content that is not text but still makes the paragraph non-empty.
+_VISIBLE_NON_TEXT = ("drawing", "pict", "object", "tab", "br", "sym", "fldSimple")
+
+
+def _xml_parts(document) -> list:  # noqa: ANN001 - docx type
+    """Root elements of the main document and every other XML part (headers, notes...)."""
+    roots = []
+    seen: set[int] = set()
+    for part in document.part.package.iter_parts():
+        element = getattr(part, "_element", None)
+        if element is not None and id(element) not in seen:
+            seen.add(id(element))
+            roots.append(element)
+    return roots
+
+
+def _unwrap(el) -> None:
+    """Replace ``el`` by its children, in place."""
+    parent = el.getparent()
+    index = parent.index(el)
+    for offset, child in enumerate(list(el)):
+        parent.insert(index + offset, child)
+    parent.remove(el)
+
+
+def _paragraph_is_empty(p) -> bool:
+    if "".join(p.xpath(".//w:t/text()")).strip():
+        return False
+    return not any(p.xpath(f".//w:{tag}") for tag in _VISIBLE_NON_TEXT)
+
+
+def _accept_in(root) -> int:
+    """Accept every tracked revision under ``root``; return how many were accepted."""
+    accepted = 0
+
+    # Table rows inserted / deleted.
+    for mark in root.xpath(".//w:trPr/w:del"):
+        row = mark.getparent().getparent()
+        if row.getparent() is not None:
+            row.getparent().remove(row)
+            accepted += 1
+    for mark in root.xpath(".//w:trPr/w:ins"):
+        mark.getparent().remove(mark)
+        accepted += 1
+
+    # Paragraph marks: an inserted mark is simply kept; a deleted one is
+    # resolved after the run-level revisions below.
+    for mark in root.xpath(".//w:pPr/w:rPr/w:ins | .//w:pPr/w:rPr/w:moveTo"):
+        mark.getparent().remove(mark)
+        accepted += 1
+    deleted_marks = []
+    for mark in root.xpath(".//w:pPr/w:rPr/w:del | .//w:pPr/w:rPr/w:moveFrom"):
+        paragraph = mark.getparent().getparent().getparent()
+        mark.getparent().remove(mark)
+        deleted_marks.append(paragraph)
+        accepted += 1
+
+    # Run-level content: deleted / moved-away content goes, inserted stays.
+    for el in root.xpath(".//w:del | .//w:moveFrom"):
+        if el.getparent() is not None:
+            el.getparent().remove(el)
+            accepted += 1
+    for el in root.xpath(".//w:ins | .//w:moveTo"):
+        if el.getparent() is not None:
+            _unwrap(el)
+            accepted += 1
+    for tag in _MOVE_RANGES:
+        for el in root.xpath(f".//w:{tag}"):
+            el.getparent().remove(el)
+    for tag in ("cellIns", "cellDel", "cellMerge"):
+        for el in root.xpath(f".//w:{tag}"):
+            el.getparent().remove(el)
+            accepted += 1
+    for tag in _PROPERTY_CHANGES:
+        for el in root.xpath(f".//w:{tag}"):
+            el.getparent().remove(el)
+            accepted += 1
+
+    # A deleted paragraph mark joins the paragraph with the next one; an empty
+    # paragraph whose mark was deleted disappears. A table cell keeps at least
+    # one paragraph, as Word requires.
+    for p in deleted_marks:
+        parent = p.getparent()
+        if parent is None:
+            continue
+        siblings = parent.findall(qn("w:p"))
+        if _paragraph_is_empty(p):
+            if parent.tag != qn("w:tc") or len(siblings) > 1:
+                parent.remove(p)
+            continue
+        nxt = p.getnext()
+        if nxt is not None and nxt.tag == qn("w:p"):
+            for child in list(nxt):
+                if child.tag != qn("w:pPr"):
+                    p.append(child)
+            parent.remove(nxt)
+    return accepted
+
+
+def accept_all_revisions(document) -> int:  # noqa: ANN001 - docx type
+    """Accept every tracked change in the document, like Word's "Accept All".
+
+    Inserted content and paragraph marks stay, deleted content goes, moved text
+    stays at its destination, and formatting changes keep the new formatting.
+    Applies to the body and to headers, footers, footnotes and endnotes.
+    Returns the number of revisions accepted.
+    """
+    return sum(_accept_in(root) for root in _xml_parts(document))
+
+
+_COMMENT_RELTYPE_SUFFIXES = (
+    "/comments", "/commentsExtended", "/commentsIds", "/commentsExtensible",
+)
+
+
+def remove_all_comments(document) -> int:  # noqa: ANN001 - docx type
+    """Remove every comment: its anchors, its reference runs, and the comment parts.
+
+    Returns the number of comment anchors/references removed.
+    """
+    removed = 0
+    for root in _xml_parts(document):
+        for tag in ("commentRangeStart", "commentRangeEnd"):
+            for el in root.xpath(f".//w:{tag}"):
+                el.getparent().remove(el)
+                removed += 1
+        for ref in root.xpath(".//w:commentReference"):
+            run = ref.getparent()
+            run.remove(ref)
+            removed += 1
+            if run.tag == qn("w:r") and all(c.tag == qn("w:rPr") for c in run):
+                run.getparent().remove(run)
+    part = document.part
+    for r_id, rel in list(part.rels.items()):
+        if rel.reltype.endswith(_COMMENT_RELTYPE_SUFFIXES):
+            part.drop_rel(r_id)
+    return removed
+
+
 __all__ = [
     "TrackContext",
+    "accept_all_revisions",
+    "remove_all_comments",
     "add_comment_over",
     "normalize_line",
     "word_now",

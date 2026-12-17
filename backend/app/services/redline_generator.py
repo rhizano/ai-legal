@@ -71,6 +71,7 @@ from typing import Protocol, runtime_checkable
 
 from app.config import Settings, get_settings
 from app.models.enums import RedlineDecision, RiskClassification
+from app.services.language import LANG_EN, clause_language
 from app.services.citation_guardrails import (
     NO_LEGAL_BASIS_NOTE,
     EnforcedCitation,
@@ -248,6 +249,22 @@ _AMENDMENT_INSTRUCTIONS = (
 )
 
 
+_AMENDMENT_INSTRUCTIONS_EN = (
+    "You are a contract drafter reviewing a contract governed by Indonesian law. "
+    "Rewrite the given contract clause so that every issue in the ASSESSMENT is "
+    "resolved, with the smallest possible change, in formal legal ENGLISH. The "
+    "clause is written in English: the proposed text MUST be entirely in "
+    "English, with no Indonesian words or sentences, even if the assessment or "
+    "the legal basis is in Indonesian (translate their substance). Indonesian "
+    "regulation names (e.g. 'UU Nomor 8 Tahun 1999') may be cited as written. "
+    "Keep the commercial intent, the parties, numbers, and defined terms. Do "
+    "not change the type or nature of the agreement, do not bring in "
+    "provisions of regulations that do not apply to it, and do not add any "
+    "legal basis not listed under LEGAL BASIS. Reply ONLY with a JSON object "
+    '{"proposed_text": "<complete proposed clause text>"}.'
+)
+
+
 def _format_citation(c: EnforcedCitation) -> str:
     ayat = f" ayat {c.ayat}" if c.ayat else ""
     pasal = c.pasal if str(c.pasal).lower().startswith("pasal") else f"Pasal {c.pasal}"
@@ -255,10 +272,22 @@ def _format_citation(c: EnforcedCitation) -> str:
 
 
 def _amendment_prompt(original_text: str, finding: RedlineFinding) -> str:
+    english = clause_language(original_text) == LANG_EN
     if finding.no_legal_basis or not finding.citations:
-        basis = "(tidak ada dasar hukum spesifik yang terverifikasi)"
+        basis = (
+            "(no specific verified legal basis)"
+            if english
+            else "(tidak ada dasar hukum spesifik yang terverifikasi)"
+        )
     else:
         basis = "\n".join(f"- {_format_citation(c)}" for c in finding.citations)
+    if english:
+        return (
+            f"RISK CLASSIFICATION: {finding.risk_classification.value}\n"
+            f"ASSESSMENT: {finding.rationale or '-'}\n"
+            f"LEGAL BASIS:\n{basis}\n\n"
+            f"ORIGINAL CLAUSE (English):\n{original_text}"
+        )
     return (
         f"KLASIFIKASI RISIKO: {finding.risk_classification.value}\n"
         f"ALASAN PENILAIAN: {finding.rationale or '-'}\n"
@@ -295,8 +324,13 @@ class _LlmAmendmentProvider:
         if not original_text or not original_text.strip():
             raise RedlineGenerationError("cannot propose an amendment for an empty clause")
         try:
+            instructions = (
+                _AMENDMENT_INSTRUCTIONS_EN
+                if clause_language(original_text) == LANG_EN
+                else _AMENDMENT_INSTRUCTIONS
+            )
             text = self._client().complete(
-                _AMENDMENT_INSTRUCTIONS,
+                instructions,
                 _amendment_prompt(original_text, finding),
                 operation="amend",
                 zdr_payload=original_text,

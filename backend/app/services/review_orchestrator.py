@@ -135,7 +135,11 @@ from app.services.redline_generator import (
     redline_model_kwargs,
 )
 from app.services.retrieval import DEFAULT_K
-from app.services.risk_classification import UNVERIFIED_BASIS_ISSUE
+from app.services.language import LANG_EN, clause_language
+from app.services.risk_classification import (
+    UNVERIFIED_BASIS_ISSUES,
+    unverified_basis_issue,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -270,7 +274,9 @@ def segment_document(
             contract.id, segmentation.error or "struktur Pasal tidak dapat di-parse"
         )
 
-    classified = classify_segments(segmentation.segments, classifier)
+    # Only real clauses are stored and analyzed; signature blocks, attachments,
+    # chapter headings and a non-legal preamble are left out.
+    classified = classify_segments(segmentation.analyzable_segments, classifier)
 
     # Replace any prior Clauses so re-segmenting a document is idempotent. The
     # cascade on Contract_Document.clauses / Clause.finding / Clause.redlines
@@ -457,6 +463,23 @@ def _reference_dict(reference: object) -> dict | None:
     }
 
 
+def _red_downgrade_issue(clause_text: str | None) -> str:
+    """Issue added when a Red_Flag is downgraded, in the clause language."""
+    if clause_language(clause_text) == LANG_EN:
+        return (
+            "[Material] The clause was assessed as conflicting with a mandatory "
+            "provision, but the cited provision could not be verified in the "
+            "Knowledge_Base; the classification was lowered from Red_Flag to "
+            "Yellow_Flag and needs manual review."
+        )
+    return (
+        "[Material] Klausa dinilai bertentangan dengan ketentuan wajib, tetapi "
+        "provisi yang disebut tidak dapat diverifikasi di Knowledge_Base; "
+        "klasifikasi diturunkan dari Red_Flag ke Yellow_Flag dan perlu "
+        "ditinjau manual."
+    )
+
+
 def _persist_clause_result(
     session: Session,
     *,
@@ -578,13 +601,7 @@ def _persist_clause_result(
     ):
         finding.risk_classification = RiskClassification.YELLOW_FLAG.value
         finding.no_legal_basis = True
-        finding.issues = [
-            *(finding.issues or []),
-            "[Material] Klausa dinilai bertentangan dengan ketentuan wajib, tetapi "
-            "provisi yang disebut tidak dapat diverifikasi di Knowledge_Base; "
-            "klasifikasi diturunkan dari Red_Flag ke Yellow_Flag dan perlu "
-            "ditinjau manual.",
-        ]
+        finding.issues = [*(finding.issues or []), _red_downgrade_issue(clause.text)]
         append(
             session,
             AuditLogEntry(
@@ -610,8 +627,11 @@ def _persist_clause_result(
     ):
         finding.risk_classification = RiskClassification.YELLOW_FLAG.value
         finding.no_legal_basis = True
-        if UNVERIFIED_BASIS_ISSUE not in (finding.issues or []):
-            finding.issues = [*(finding.issues or []), UNVERIFIED_BASIS_ISSUE]
+        if not UNVERIFIED_BASIS_ISSUES.intersection(finding.issues or []):
+            finding.issues = [
+                *(finding.issues or []),
+                unverified_basis_issue(clause.text),
+            ]
         append(
             session,
             AuditLogEntry(

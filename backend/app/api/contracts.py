@@ -38,11 +38,24 @@ from __future__ import annotations
 
 import datetime
 
+import logging
 import urllib.parse
 import uuid
+from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    HTTPException,
+    Path,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import delete, select
@@ -54,8 +67,9 @@ from app.auth import (
     require_authorization,
     require_roles,
 )
-from app.db import get_db
-from app.models.enums import UserRole
+from app.db import get_db, get_session_factory
+from app.models.enums import ReviewStatus, UserRole
+from app.services import analysis_jobs
 from app.services.analysis_engine import (
     ContractNotFoundError as AnalysisContractNotFoundError,
 )
@@ -77,7 +91,11 @@ from app.services.revised_document import (
 from app.services.revised_document import (
     ContractNotParsedError as RevisedContractNotParsedError,
 )
-from app.services.revised_document import build_revised_document
+from app.services.revised_document import (
+    ContractNotFinalError,
+    build_final_document,
+    build_revised_document,
+)
 from app.services.contract_upload import (
     ContractUploadError,
     CorruptedFileError,
@@ -110,19 +128,30 @@ from app.services.review_service import (
 )
 from app.services.contract_parsing import parse_contract
 from app.services.clause_segmentation import segment as segment_tree
+from app.services.clause_segmentation import trim_stored_pasal_text
+from app.services.clause_classification import ClauseType
 from app.services.clause_classification import classify_clause
 from app.models.clause import Clause
 from app.models.contract_document import ContractDocument
+from app.models.finding import Finding
 
 router = APIRouter(prefix="/contracts", tags=["contracts"])
+logger = logging.getLogger(__name__)
 
 
 def _parse_and_segment(
     db: Session,
     contract: ContractDocument,
     storage: ObjectStorage,
+    *,
+    replace: bool = False,
 ) -> int:
     """Parse a pending Contract_Document and persist its segmented Clauses.
+
+    With ``replace=True`` the existing Clauses (and, by cascade, their Findings
+    and Redlines) are deleted and rebuilt from the original file. This happens
+    only after parsing and segmentation succeeded, so a missing file or a parse
+    failure leaves the current Clauses untouched.
 
     Runs the local parse → segment → classify pipeline so a freshly uploaded
     Contract_Document becomes analyzable without a manual step. Returns the
@@ -169,9 +198,26 @@ def _parse_and_segment(
             ),
         )
 
-    # Persist one Clause per segment, classifying each by clause-type.
+    # Signature blocks, attachments, chapter headings and a non-legal preamble
+    # are not clauses: they stay out of the stored Clauses so retrieval and the
+    # judge only see the text of each Pasal.
+    skipped = seg_result.skipped_segments
+    if skipped:
+        logger.info(
+            "Contract %s: %d non-clause segment(s) left out of analysis: %s",
+            contract.id,
+            len(skipped),
+            ", ".join(f"{s.skip_reason} ({len(s.text)} chars)" for s in skipped),
+        )
+
+    if replace:
+        for stale in list(db.query(Clause).filter(Clause.contract_id == contract.id)):
+            db.delete(stale)
+        db.flush()
+
+    # Persist one Clause per analyzable segment, classifying each by clause-type.
     created = 0
-    for seg in seg_result.segments:
+    for seg in seg_result.analyzable_segments:
         clause_type = classify_clause(seg.text)
         db.add(
             Clause(
@@ -448,84 +494,239 @@ class AnalyzeResponse(BaseModel):
     )
 
 
-@router.post(
-    "/{contract_id}/analyze",
-    response_model=AnalyzeResponse,
-    status_code=status.HTTP_200_OK,
-    summary="Run clause-by-clause analysis over a Contract_Document",
-)
-def analyze_contract_endpoint(
-    contract_id: Annotated[uuid.UUID, Path(description="Contract_Document id")],
-    user: AuthenticatedUser = Depends(_require_analyze),
-    db: Session = Depends(get_db),
-    storage: ObjectStorage = Depends(get_object_storage),
-) -> AnalyzeResponse:
-    """Evaluate the failed or missing Clauses of a Contract_Document.
+class AnalyzeAcceptedResponse(BaseModel):
+    """Returned with ``202`` when ``POST /contracts/{id}/analyze`` starts a run."""
 
-    Starts the Analysis_Engine clause-by-clause RAG run (design.md §6): for each
-    Clause it retrieves ≤50 candidates, reranks them, optionally consults the
-    Legal_Knowledge_API, and persists **exactly one Finding per Clause**
-    referencing the reranked chunks used (Kebutuhan 12.1, 12.3). A Clause whose
-    evaluation fails yields an error Finding while the run continues and prior
-    Findings are preserved (Kebutuhan 12.4).
+    contract_id: str = Field(..., description="The Contract_Document being analyzed.")
+    status: str = Field(default="running", description="Always 'running' on acceptance.")
 
-    Mode is chosen server-side: if any Clause failed or has no Finding, only
-    those are re-run (``retry_failed``); if every Clause already succeeded, all
-    Findings/Redlines are cleaned and every Clause is re-run (``full_rerun``).
-    An approved document (``Selesai``) → **409**, nothing changed.
 
-    The authorization dependency guarantees an authorised caller; an
-    unauthenticated request → **401** and an unauthorized one → **403** before
-    any work. When the Contract_Document does not exist → **404**.
+class AnalysisStatusResponse(BaseModel):
+    """Background run state returned by ``GET /contracts/{id}/analysis-status``."""
 
-    If the Contract_Document has not yet been parsed into Clauses, this endpoint
-    runs parse + segmentation on demand (there is no async post-upload job yet)
-    so a freshly uploaded document can be analyzed in one click. When parsing or
-    segmentation cannot produce Clauses → **409** with the reason. On success
-    returns ``{analysis_id, status}`` with the per-Clause counts.
+    running: bool = Field(..., description="True while a background analysis run is active.")
+    started_at: datetime.datetime | None = Field(default=None)
+    finished_at: datetime.datetime | None = Field(default=None)
+    last_result: AnalyzeResponse | None = Field(
+        default=None,
+        description="Summary of the last successful run (None if none finished OK).",
+    )
+    last_error: str | None = Field(
+        default=None, description="Error message of the last run that failed."
+    )
+
+
+def _trim_stored_clauses(session: Session, contract: ContractDocument) -> int:
+    """Strip signature, attachment and heading text from stored Pasal clauses.
+
+    Fallback for a full re-run whose original file is gone: the stored text is
+    the only copy, so the same boundary rules are applied to it. Preamble and
+    other non-Pasal clauses are left alone. Returns the number of clauses changed.
     """
-    # Bridge the missing async parse step: if the contract exists but has no
-    # Clauses yet, parse + segment it now so analysis has something to evaluate.
-    contract = db.get(ContractDocument, contract_id)
-    if contract is not None and not list(contract.clauses):
-        _parse_and_segment(db, contract, storage)
+    pasal = sorted(
+        (c for c in contract.clauses if c.node_path.startswith("Pasal")),
+        key=lambda c: c.order_index,
+    )
+    if not pasal:
+        return 0
+    last_id = pasal[-1].id
+    changed = 0
+    for clause in pasal:
+        trimmed = trim_stored_pasal_text(clause.text, is_last=clause.id == last_id)
+        if trimmed == clause.text:
+            continue
+        clause.text = trimmed
+        clause.domain = classify_domain(trimmed, ClauseType(clause.clause_type)).value
+        session.add(clause)
+        changed += 1
+    session.flush()
+    return changed
 
+
+def _all_clauses_analyzed(session: Session, contract: ContractDocument) -> bool:
+    """True when every Clause has a Finding that is not an error (full re-run)."""
+    clauses = list(contract.clauses)
+    if not clauses:
+        return False
+    for clause in clauses:
+        finding = (
+            session.query(Finding).filter(Finding.clause_id == clause.id).one_or_none()
+        )
+        if finding is None or bool(finding.evaluation_error):
+            return False
+    return True
+
+
+def get_analysis_session_factory() -> Callable[[], Session]:
+    """Dependency supplying the session factory for background analysis jobs.
+
+    The request-scoped ``get_db`` session is closed when the response is sent,
+    so the job opens its own session. Tests override this dependency.
+    """
+    return get_session_factory()
+
+
+def _run_analysis_job(
+    contract_id: uuid.UUID,
+    user: AuthenticatedUser,
+    storage: ObjectStorage,
+    session_factory: Callable[[], Session],
+) -> None:
+    """Run parse (if needed) and clause-by-clause analysis outside the request.
+
+    Runs after the ``202`` response has been sent. Outcome goes to the in-process
+    job registry (``analysis_jobs``), which the frontend polls.
+    """
+    session = session_factory()
     try:
+        # Bridge the missing async parse step: a contract with no Clauses yet is
+        # parsed and segmented here so analysis has something to evaluate.
+        contract = session.get(ContractDocument, contract_id)
+        if contract is not None and not list(contract.clauses):
+            _parse_and_segment(session, contract, storage)
+        elif (
+            contract is not None
+            and contract.review_status != ReviewStatus.SELESAI.value
+            and _all_clauses_analyzed(session, contract)
+        ):
+            # A full re-run wipes every Finding anyway, so rebuild the Clauses from
+            # the original file too: stored Clauses keep the segmentation they were
+            # created with and would not pick up later segmentation fixes. If the
+            # file cannot be re-read or parsed, the current Clauses stay and the
+            # re-run goes on with them.
+            try:
+                _parse_and_segment(session, contract, storage, replace=True)
+            except HTTPException as exc:
+                session.rollback()
+                logger.warning(
+                    "Contract %s: re-segmentation skipped, trimming stored Clauses instead: %s",
+                    contract_id,
+                    exc.detail,
+                )
+                _trim_stored_clauses(session, contract)
+                session.commit()
+
         # analyze → Citation guardrail → Redline, one transaction per Clause
         # (review_orchestrator; Kebutuhan 12, 14, 15).
-        result = analyze_document(db, contract_id=contract_id, user=user)
+        result = analyze_document(session, contract_id=contract_id, user=user)
     except AnalysisContractNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
+        session.rollback()
+        analysis_jobs.finish(contract_id, error=str(exc))
     except ContractAlreadyApprovedError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
-        ) from exc
+        session.rollback()
+        analysis_jobs.finish(contract_id, error=str(exc))
     except ContractNotParsedError as exc:
-        # Reaching here means parsing ran (or clauses existed) yet the
-        # Analysis_Engine still saw none. Surface a clearer, actionable message
-        # rather than the raw "no segmented Clause" so the cause is obvious.
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
+        session.rollback()
+        analysis_jobs.finish(
+            contract_id,
+            error=(
                 f"{exc} (parsing dijalankan tetapi tidak ada Clause yang "
                 "dihasilkan — periksa apakah dokumen memuat struktur 'Pasal', "
                 "atau unggah ulang jika file aslinya tidak lagi tersedia)."
             ),
-        ) from exc
+        )
+    except HTTPException as exc:
+        session.rollback()
+        analysis_jobs.finish(contract_id, error=str(exc.detail))
+    except Exception:
+        session.rollback()
+        logger.exception("Background analysis failed for contract %s", contract_id)
+        analysis_jobs.finish(
+            contract_id,
+            error="Analisis gagal karena kesalahan internal. Periksa log server.",
+        )
+    else:
+        summary = AnalyzeResponse(
+            analysis_id=str(result.analysis_id),
+            status=result.status,
+            contract_id=str(result.contract_id),
+            clauses_total=result.clauses_total,
+            clauses_failed=result.clauses_failed,
+            clauses_evaluated=result.clauses_evaluated,
+            clauses_skipped=result.clauses_skipped,
+            finding_ids=[str(fid) for fid in result.finding_ids],
+            mode=result.mode,
+        )
+        analysis_jobs.finish(contract_id, result=summary.model_dump())
+    finally:
+        session.close()
 
-    return AnalyzeResponse(
-        analysis_id=str(result.analysis_id),
-        status=result.status,
-        contract_id=str(result.contract_id),
-        clauses_total=result.clauses_total,
-        clauses_failed=result.clauses_failed,
-        clauses_evaluated=result.clauses_evaluated,
-        clauses_skipped=result.clauses_skipped,
-        finding_ids=[str(fid) for fid in result.finding_ids],
-        mode=result.mode,
+
+@router.post(
+    "/{contract_id}/analyze",
+    response_model=AnalyzeAcceptedResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Start clause-by-clause analysis over a Contract_Document (background)",
+)
+def analyze_contract_endpoint(
+    contract_id: Annotated[uuid.UUID, Path(description="Contract_Document id")],
+    background_tasks: BackgroundTasks,
+    user: AuthenticatedUser = Depends(_require_analyze),
+    db: Session = Depends(get_db),
+    storage: ObjectStorage = Depends(get_object_storage),
+    session_factory: Callable[[], Session] = Depends(get_analysis_session_factory),
+) -> AnalyzeAcceptedResponse:
+    """Start the clause-by-clause analysis of a Contract_Document in the background.
+
+    Returns ``202 Accepted`` right away, so the HTTP request does not wait for the
+    LLM/MCP calls. Poll ``GET /contracts/{id}/analysis-status`` for progress and
+    the result. The analysis itself is described in ``analyze_document``: for
+    each Clause it retrieves candidates, reranks them, optionally consults the
+    Legal_Knowledge_API, and persists **exactly one Finding per Clause**
+    (Kebutuhan 12.1, 12.3). A failing Clause yields an error Finding and the run
+    continues (Kebutuhan 12.4).
+
+    Mode is chosen server-side: failed or missing Clauses only (``retry_failed``),
+    or all Clauses with cleaned data when every Clause already succeeded
+    (``full_rerun``).
+
+    Synchronous checks, before any work starts:
+    - unknown Contract_Document → **404**
+    - approved document (``Selesai``) → **409**, nothing changed
+    - a run for this document is already active → **409**
+
+    Parsing into Clauses, when still pending, runs inside the background job; its
+    failure is reported through ``last_error`` in the status endpoint.
+    """
+    contract = db.get(ContractDocument, contract_id)
+    if contract is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Contract_Document {contract_id} tidak ditemukan.",
+        )
+    if contract.review_status == ReviewStatus.SELESAI.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Dokumen sudah disetujui; analisis ulang tidak diizinkan.",
+        )
+    if not analysis_jobs.try_start(contract_id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Analisis untuk dokumen ini sedang berjalan.",
+        )
+
+    background_tasks.add_task(_run_analysis_job, contract_id, user, storage, session_factory)
+    return AnalyzeAcceptedResponse(contract_id=str(contract_id))
+
+
+@router.get(
+    "/{contract_id}/analysis-status",
+    response_model=AnalysisStatusResponse,
+    summary="State of the background analysis run for a Contract_Document",
+)
+def analysis_status_endpoint(
+    contract_id: Annotated[uuid.UUID, Path(description="Contract_Document id")],
+    user: AuthenticatedUser = Depends(_require_analyze),
+) -> AnalysisStatusResponse:
+    """Report whether an analysis run is active and the outcome of the last run."""
+    state = analysis_jobs.get_state(contract_id)
+    last_result = state["last_result"]
+    return AnalysisStatusResponse(
+        running=state["running"],
+        started_at=state["started_at"],
+        finished_at=state["finished_at"],
+        last_result=AnalyzeResponse(**last_result) if last_result is not None else None,
+        last_error=state["last_error"],
     )
 
 
@@ -1035,6 +1236,39 @@ def download_revised_document_endpoint(
     # the plain-text fallback was used (e.g. a PDF source).
     response.headers["X-Formatting-Preserved"] = (
         "true" if revised.formatting_preserved else "false"
+    )
+    return response
+
+
+@router.get(
+    "/{contract_id}/final-document",
+    summary="Download the final document: accepted Redlines applied, no Track Changes",
+)
+def download_final_document_endpoint(
+    contract_id: Annotated[uuid.UUID, Path(description="Contract_Document id")],
+    user: AuthenticatedUser = Depends(_require_review),
+    db: Session = Depends(get_db),
+    storage: ObjectStorage = Depends(get_object_storage),
+) -> Response:
+    """Download the final ``.docx`` of a completed review.
+
+    The original document with only the accepted proposed amendments written
+    in, every Track Change accepted and every comment removed. Clauses whose
+    Redline was not accepted keep their original text. Read-only.
+
+    Gated by REVIEW_DOCUMENT. **404** when the Contract_Document does not exist;
+    **409** when its review is not completed (``Selesai``) or it has no Clauses.
+    """
+    try:
+        final = build_final_document(db, contract_id=contract_id, storage=storage)
+    except RevisedContractNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except (ContractNotFinalError, RevisedContractNotParsedError) as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    response = _file_response(final.data, filename=final.filename, media_type=final.media_type)
+    response.headers["X-Formatting-Preserved"] = (
+        "true" if final.formatting_preserved else "false"
     )
     return response
 

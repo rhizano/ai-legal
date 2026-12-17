@@ -42,12 +42,14 @@ from sqlalchemy.orm import Session
 
 from app.models.clause import Clause
 from app.models.contract_document import ContractDocument
-from app.models.enums import ContractFormat, RedlineDecision
+from app.models.enums import ContractFormat, RedlineDecision, ReviewStatus
 from app.models.regulation_document import RegulationDocument
 from app.services.docx_track_changes import (
     TrackContext,
+    accept_all_revisions,
     add_comment_over,
     normalize_line,
+    remove_all_comments,
     strip_orphan_comment_marks,
     track_delete_paragraph,
     track_insert_paragraph,
@@ -332,9 +334,19 @@ def _apply_clause(ctx, document, paragraphs, clause: Clause, proposed: str,
     return changed, next_start
 
 
-def _apply_tracked(document, clauses: list[Clause], regulations: dict) -> int:
-    """Apply every accepted Clause as tracked changes + a comment; return clauses revised."""
-    ctx = TrackContext(author=COMMENT_AUTHOR)
+def _apply_tracked(
+    document,
+    clauses: list[Clause],
+    regulations: dict,
+    *,
+    ctx: TrackContext | None = None,
+    comments: bool = True,
+) -> int:
+    """Apply every accepted Clause as tracked changes + a comment; return clauses revised.
+
+    ``comments=False`` skips the review comment (final document).
+    """
+    ctx = ctx if ctx is not None else TrackContext(author=COMMENT_AUTHOR)
     strip_orphan_comment_marks(document)
     paragraphs = _all_paragraphs(document)
     heading = _heading_sample(document)
@@ -351,6 +363,9 @@ def _apply_tracked(document, clauses: list[Clause], regulations: dict) -> int:
         if not changed:
             logger.info("Revisi klausa %s tidak dapat ditempatkan di dokumen", clause.id)
             continue
+        revised += 1
+        if not comments:
+            continue
         add_comment_over(
             document,
             changed,
@@ -359,7 +374,6 @@ def _apply_tracked(document, clauses: list[Clause], regulations: dict) -> int:
             initials=COMMENT_INITIALS,
             date=ctx.date,
         )
-        revised += 1
     return revised
 
 
@@ -446,11 +460,97 @@ def build_revised_document(
     return RevisedDocument(filename, _save(document), _DOCX_MEDIA_TYPE, total, revised, False)
 
 
+class ContractNotFinalError(Exception):
+    """Raised when a final document is requested before the review is completed."""
+
+    def __init__(self, contract_id: uuid.UUID) -> None:
+        self.contract_id = contract_id
+        super().__init__(
+            f"Contract_Document {contract_id} belum selesai direview (status bukan "
+            "Selesai); dokumen final belum tersedia."
+        )
+
+
+def _clean(document) -> None:  # noqa: ANN001 - docx type
+    """Accept every tracked change and drop every comment."""
+    accept_all_revisions(document)
+    remove_all_comments(document)
+
+
+def build_final_document(
+    session: Session,
+    *,
+    contract_id: uuid.UUID,
+    storage: ObjectStorage | None = None,
+) -> RevisedDocument:
+    """Assemble the final document: the original with only accepted Redlines applied.
+
+    The accepted amendments are written into the original ``.docx`` the same
+    way as :func:`build_revised_document` places them, then every tracked
+    change is accepted and every comment removed, so the result has no Track
+    Changes and no review comments. Revisions and comments already present in
+    the uploaded file are cleaned the same way. Clauses whose Redline was not
+    accepted keep their original text.
+
+    Available only for a completed review (``Selesai``). Raises
+    :class:`ContractNotFoundError` (404), :class:`ContractNotFinalError` (409)
+    and :class:`ContractNotParsedError` (409).
+    """
+    import docx
+
+    contract = session.get(ContractDocument, contract_id)
+    if contract is None:
+        raise ContractNotFoundError(contract_id)
+    if str(contract.review_status) != ReviewStatus.SELESAI.value:
+        raise ContractNotFinalError(contract_id)
+
+    clauses: list[Clause] = sorted(contract.clauses, key=lambda c: c.order_index)
+    if not clauses:
+        raise ContractNotParsedError(contract_id)
+
+    base_name = (contract.nama_file or f"contract-{contract_id}").rsplit(".", 1)[0]
+    filename = f"{base_name} (final).docx"
+    total = len(clauses)
+    accepted = sum(1 for c in clauses if _accepted_proposed_text(c) is not None)
+
+    active_storage = storage if storage is not None else get_object_storage()
+    original: bytes | None = None
+    if str(contract.format) == ContractFormat.DOCX.value and contract.file_ref:
+        try:
+            original = active_storage.get(contract.file_ref)
+        except Exception:  # noqa: BLE001 - missing bytes -> rebuild
+            original = None
+    if original is not None:
+        try:
+            document = docx.Document(io.BytesIO(original))
+        except Exception:  # noqa: BLE001 - not a valid docx -> rebuild
+            document = None
+        if document is not None:
+            revised = 0
+            if accepted:
+                ctx = TrackContext(author=COMMENT_AUTHOR, highlight_insertions=False)
+                revised = _apply_tracked(document, clauses, {}, ctx=ctx, comments=False)
+            if accepted == 0 or revised > 0:
+                _clean(document)
+                return RevisedDocument(
+                    filename, _save(document), _DOCX_MEDIA_TYPE, total, revised, True
+                )
+
+    # Fallback: rebuilt from the Clause texts (no original formatting).
+    document = _rebuilt_document(clauses)
+    ctx = TrackContext(author=COMMENT_AUTHOR, highlight_insertions=False)
+    revised = _apply_tracked(document, clauses, {}, ctx=ctx, comments=False)
+    _clean(document)
+    return RevisedDocument(filename, _save(document), _DOCX_MEDIA_TYPE, total, revised, False)
+
+
 __all__ = [
     "COMMENT_AUTHOR",
+    "ContractNotFinalError",
     "ContractNotFoundError",
     "ContractNotParsedError",
     "RevisedDocument",
+    "build_final_document",
     "build_revised_document",
     "comment_paragraphs",
 ]

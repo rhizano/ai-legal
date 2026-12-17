@@ -91,12 +91,18 @@ class ParsedPage:
       through OCR; ``None`` for pages read directly from a text layer. A page
       with ``ocr_confidence`` strictly below the threshold is low-confidence
       (Kebutuhan 8.4).
+    - ``heading_lines`` — 0-based indexes into ``text.splitlines()`` of lines the
+      extractor knows are top-level section headings although their text carries
+      no "Pasal N" marker, e.g. an upper-case heading numbered by Word's list
+      numbering (the number is not part of the paragraph text). Only used for a
+      document without "Pasal N" headings (see :func:`build_tree_from_pages`).
     """
 
     number: int
     text: str
     has_text_layer: bool = True
     ocr_confidence: float | None = None
+    heading_lines: frozenset[int] = frozenset()
 
     @property
     def used_ocr(self) -> bool:
@@ -201,6 +207,53 @@ _POIN_RE = re.compile(r"^\s*([a-z])[.)]\s+(.*\S)?\s*$", re.IGNORECASE)
 # A table row heuristic: a line containing a pipe-delimited cell structure.
 _TABLE_RE = re.compile(r"^\s*\|.*\|\s*$")
 
+# Section headings of a document without "Pasal N" (e.g. an English contract):
+#   "Article 3", "Section 4. Payment", "CLAUSE II - TERM"   (keyword + number)
+#   "3. PAYMENT TERMS", "3 PAYMENT TERMS"                     (number + upper case)
+# They are read as Pasal so the rest of the pipeline (segmentation, analysis)
+# needs no second structure. Used only when the document has no Pasal markers.
+_SECTION_EN_RE = re.compile(
+    r"^\s*(?i:article|section|clause)\s+(\d{1,3}[A-Za-z]?|(?-i:[IVXLCDM]{1,6}))\b(?!\.\d)(.*)$"
+)
+_NUMBERED_CAPS_RE = re.compile(r"^\s*(\d{1,2})[.)]?\s+([A-Z][A-Z0-9 ,&/'’()\-]{2,})\s*$")
+# Upper-case words that start an attachment, never a clause heading.
+_ATTACHMENT_WORDS = frozenset(
+    {"LAMPIRAN", "ATTACHMENT", "ANNEX", "ANNEXURE", "APPENDIX", "SCHEDULE", "EXHIBIT"}
+)
+
+
+def _section_heading_number(line: str) -> str | None:
+    """Section number of an English-style heading line, else ``None``.
+
+    Returns the number as written (``"3"``, ``"II"``). A keyword heading such as
+    "Section 5 shall apply ..." is a sentence, not a heading, and is rejected.
+    """
+    text = line.strip()
+    if not text or len(text) > 90 or text.endswith((";", ",")):
+        return None
+    m = _SECTION_EN_RE.match(text)
+    if m is not None:
+        rest = m.group(2).strip(" .:-–—)")
+        if rest == "" or rest.isupper():
+            return m.group(1).upper()
+        if len(rest.split()) <= 8 and rest[0].isupper() and not rest.endswith("."):
+            return m.group(1).upper()
+        return None
+    m = _NUMBERED_CAPS_RE.match(text)
+    if m is not None and not text.endswith(".") and m.group(2).split()[0] not in _ATTACHMENT_WORDS:
+        return m.group(1)
+    return None
+
+
+def _is_caps_heading_text(text: str) -> bool:
+    """A short upper-case line that can serve as a section heading."""
+    text = text.strip()
+    if not 3 <= len(text) <= 80 or len(text.split()) > 10:
+        return False
+    if not text.isupper() or text.endswith((".", ";", ",", ":")):
+        return False
+    return text.split()[0] not in _ATTACHMENT_WORDS
+
 
 def build_tree_from_pages(pages: list[ParsedPage]) -> DocumentTree:
     """Build a hierarchical :class:`DocumentTree` from parsed pages.
@@ -227,8 +280,18 @@ def build_tree_from_pages(pages: list[ParsedPage]) -> DocumentTree:
     # The node that trailing prose lines should be appended to.
     last_text_node: DocumentNode | None = None
 
+    # A document without "Pasal N" headings (an English contract, for one) takes
+    # its section headings from the extractor's hints and from "Article N" /
+    # "3. PAYMENT TERMS" lines. Two or more Pasal headings keep the Indonesian
+    # behaviour exactly as before.
+    pasal_headings = sum(
+        1 for page in pages for ln in page.text.splitlines() if _PASAL_RE.match(ln)
+    )
+    section_mode = pasal_headings < 2
+    section_count = 0
+
     for page in pages:
-        for raw_line in page.text.splitlines():
+        for line_index, raw_line in enumerate(page.text.splitlines()):
             line = raw_line.rstrip()
             if not line.strip():
                 continue
@@ -250,8 +313,19 @@ def build_tree_from_pages(pages: list[ParsedPage]) -> DocumentTree:
             current_table = None
 
             pasal_match = _PASAL_RE.match(line)
-            if pasal_match:
-                identifier = f"Pasal {pasal_match.group(1).upper()}"
+            section_number: str | None = None
+            if pasal_match is None and section_mode:
+                if line_index in page.heading_lines:
+                    section_number = ""
+                else:
+                    section_number = _section_heading_number(line)
+            if pasal_match or section_number is not None:
+                if pasal_match:
+                    number = pasal_match.group(1).upper()
+                else:
+                    section_count += 1
+                    number = section_number or str(section_count)
+                identifier = f"Pasal {number}"
                 current_pasal = tree.root.add(
                     DocumentNode(
                         kind=NodeKind.PASAL,
@@ -511,6 +585,8 @@ class LocalDocumentParser:
             raise ParserError(f"Gagal membaca DOCX: {exc}") from exc
 
         lines: list[str] = []
+        headings: set[int] = set()
+        line_count = 0  # lines of "\n".join(lines).splitlines() so far
 
         # Walk the document body in order, handling paragraphs and tables.
         body = document.element.body
@@ -523,18 +599,55 @@ class LocalDocumentParser:
                 para = Paragraph(child, document)
                 text = para.text.strip()
                 if text:
+                    if _is_section_heading_paragraph(para, text):
+                        headings.add(line_count)
                     lines.append(text)
+                    line_count += len(text.splitlines())
             elif tag == "tbl":
                 table = Table(child, document)
                 unwrapped = _unwrap_layout_table(table)
                 if unwrapped is not None:
                     lines.extend(unwrapped)
+                    line_count += sum(len(x.splitlines()) for x in unwrapped)
                     continue
                 for row in table.rows:
                     cells = [cell.text.strip() for cell in row.cells]
-                    lines.append("| " + " | ".join(cells) + " |")
+                    row_line = "| " + " | ".join(cells) + " |"
+                    lines.append(row_line)
+                    line_count += len(row_line.splitlines())
 
-        return [ParsedPage(number=1, text="\n".join(lines), has_text_layer=True)]
+        return [
+            ParsedPage(
+                number=1,
+                text="\n".join(lines),
+                has_text_layer=True,
+                heading_lines=frozenset(headings),
+            )
+        ]
+
+
+def _is_section_heading_paragraph(para, text: str) -> bool:  # noqa: ANN001 - docx type
+    """True for a paragraph that is a section heading without a "Pasal N" marker.
+
+    Word keeps list numbering out of the paragraph text, so "1. APPOINTMENT OF
+    THE SELLER" reads as just "APPOINTMENT OF THE SELLER". Two signals identify
+    such a heading: a Heading 1 style, or an upper-case short line that is an
+    item of a numbered list. A hint changes nothing unless the document has no
+    Pasal headings.
+    """
+    if "\n" in text:
+        return False
+    style = (getattr(getattr(para, "style", None), "name", "") or "").strip().lower()
+    if style.startswith("heading 1") and text.split()[0].upper() not in _ATTACHMENT_WORDS:
+        return True
+    if not _is_caps_heading_text(text):
+        return False
+    ppr = para._p.pPr  # noqa: SLF001
+    num_pr = ppr.numPr if ppr is not None else None
+    if num_pr is None:
+        return False
+    num_id = num_pr.numId.val if num_pr.numId is not None else None
+    return num_id not in (None, 0)
 
 
 def _unique_cells(row) -> list:

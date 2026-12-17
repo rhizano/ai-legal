@@ -6,7 +6,7 @@ import Message from "primevue/message";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import { errMsg, downloadBlob } from "@/lib/errors";
-import { listContracts, exportAuditReport, ApiError } from "@/lib/api";
+import { listContracts, exportAuditReport, downloadFinalDocument, ApiError } from "@/lib/api";
 
 interface ApprovedDocument {
   contract_id: string;
@@ -19,6 +19,7 @@ const router = useRouter();
 const documents = ref<ApprovedDocument[]>([]);
 const error = ref<string | null>(null);
 const busy = ref<string | null>(null);
+const notice = ref<string | null>(null);
 
 async function load() {
   busy.value = "loading";
@@ -57,6 +58,24 @@ async function downloadDocument(contractId: string) {
   }
 }
 
+async function downloadFinal(doc: ApprovedDocument) {
+  busy.value = `final-${doc.contract_id}`;
+  error.value = null;
+  notice.value = null;
+  try {
+    const { blob, filename, formattingPreserved } = await downloadFinalDocument(doc.contract_id);
+    downloadBlob(blob, filename);
+    if (!formattingPreserved) {
+      notice.value =
+        `"${doc.contract_name}": file asli tidak tersedia, dokumen final disusun ulang dari teks klausul tanpa format asli.`;
+    }
+  } catch (err) {
+    error.value = errMsg(err);
+  } finally {
+    busy.value = null;
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -64,7 +83,7 @@ onMounted(load);
   <div class="page-header">
     <h1 class="page-title">Approved Documents</h1>
     <p class="page-subtitle">
-      Dokumen yang telah selesai direview dan dianalisis. Download versi final audit report.
+      Dokumen yang telah selesai direview dan dianalisis. Download dokumen final (hanya amandemen yang diterima, tanpa track changes) atau audit report.
     </p>
   </div>
 
@@ -86,6 +105,16 @@ onMounted(load);
     style="margin-bottom: 1rem"
   >
     Gagal memuat: {{ error }}
+  </Message>
+
+  <Message
+    v-if="notice"
+    severity="warn"
+    :closable="false"
+    data-testid="approved-docs-notice"
+    style="margin-bottom: 1rem"
+  >
+    {{ notice }}
   </Message>
 
   <div v-if="!documents || documents.length === 0" class="card muted" data-testid="approved-docs-empty">
@@ -113,10 +142,22 @@ onMounted(load);
         </span>
       </template>
     </Column>
-    <Column style="width: 110px" body-style="text-align: right">
+    <Column style="width: 150px" body-style="text-align: right">
       <template #header>Actions</template>
       <template #body="{ data }">
         <div style="display: flex; gap: 0.4rem; flex-wrap: nowrap; justify-content: flex-end">
+          <Button
+            v-if="data.approval_decision !== 'ditolak'"
+            v-tooltip.top="'Download final document'"
+            icon="pi pi-file-word"
+            size="small"
+            rounded
+            class="word-button"
+            aria-label="Download final document"
+            :loading="busy === `final-${data.contract_id}`"
+            :disabled="busy !== null"
+            @click="downloadFinal(data)"
+          />
           <Button
             v-tooltip.top="'Download audit report'"
             icon="pi pi-download"
@@ -143,6 +184,18 @@ onMounted(load);
 </template>
 
 <style scoped>
+/* Microsoft Word blue, for the final-document download. */
+.word-button,
+.word-button:enabled:hover,
+.word-button:enabled:active {
+  background: #2b579a;
+  border-color: #2b579a;
+  color: #ffffff;
+}
+.word-button:enabled:hover {
+  background: #1e3f73;
+  border-color: #1e3f73;
+}
 .decision-tag {
   display: inline-block;
   padding: 0.1rem 0.6rem;

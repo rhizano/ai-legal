@@ -79,6 +79,7 @@ from typing import Protocol, runtime_checkable
 
 from app.config import Settings, get_settings
 from app.models.enums import RiskClassification
+from app.services.language import LANG_EN, clause_language
 from app.services.logging_utils import log_llm_call, get_or_create_request_id
 from app.services.reranking import RankedCandidate
 
@@ -99,6 +100,23 @@ UNVERIFIED_BASIS_ISSUE = (
     "ini; klausa tidak dapat dinyatakan sesuai (Green_Flag) dan perlu ditinjau "
     "ulang secara manual."
 )
+
+
+#: English counterpart of :data:`UNVERIFIED_BASIS_ISSUE` for an English clause.
+UNVERIFIED_BASIS_ISSUE_EN = (
+    "[Material] No verifiable legal basis was found for this clause; it cannot "
+    "be marked compliant (Green_Flag) and needs manual review."
+)
+
+#: Every language variant, for checks such as "already added".
+UNVERIFIED_BASIS_ISSUES = frozenset({UNVERIFIED_BASIS_ISSUE, UNVERIFIED_BASIS_ISSUE_EN})
+
+
+def unverified_basis_issue(clause_text: str | None) -> str:
+    """The no-verified-basis issue in the language of ``clause_text``."""
+    if clause_language(clause_text) == LANG_EN:
+        return UNVERIFIED_BASIS_ISSUE_EN
+    return UNVERIFIED_BASIS_ISSUE
 
 
 def looks_like_preamble(clause_text: str) -> bool:
@@ -409,7 +427,11 @@ def classify(
         return ClassificationResult(
             risk_classification=RiskClassification.YELLOW_FLAG,
             no_legal_basis=True,
-            rationale="tidak ada dasar hukum: tidak ada peraturan relevan yang di-retrieve",
+            rationale=(
+                "no legal basis: no relevant regulation was retrieved"
+                if clause_language(clause_text) == LANG_EN
+                else "tidak ada dasar hukum: tidak ada peraturan relevan yang di-retrieve"
+            ),
         )
 
     # Capture or create request_id for logging
@@ -521,7 +543,7 @@ def classify(
             no_legal_basis=True,
             rationale=judgment.rationale,
             supporting_provisions=(),
-            issues=(*issues, UNVERIFIED_BASIS_ISSUE),
+            issues=(*issues, unverified_basis_issue(clause_text)),
         )
 
     # 3. Ambiguous / incomplete / non-standard → Yellow_Flag (Kebutuhan 13.3).
@@ -551,6 +573,9 @@ def classify(
 
 __all__ = [
     "UNVERIFIED_BASIS_ISSUE",
+    "UNVERIFIED_BASIS_ISSUE_EN",
+    "UNVERIFIED_BASIS_ISSUES",
+    "unverified_basis_issue",
     "ClassificationResult",
     "DeterministicRiskJudgmentProvider",
     "ProvisionReference",

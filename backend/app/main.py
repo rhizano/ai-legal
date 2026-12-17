@@ -16,6 +16,10 @@ routers are wired here; further domain routers are added in later tasks.
 
 from __future__ import annotations
 
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -40,6 +44,52 @@ from app.api.validation import findings_router as validation_findings_router
 from app.api.validation import redlines_router as validation_redlines_router
 from app.auth.dev_seed import seed_dev_auth
 from app.config import get_settings
+from app.db import get_session_factory
+from app.services.legal_knowledge_api import (
+    LegalKnowledgeApiConfigInput,
+    seed_config_if_empty,
+)
+
+logger = logging.getLogger(__name__)
+
+
+def _seed_legal_knowledge_api_config() -> None:
+    """Load the Aturan.org MCP settings from `.env` into an empty database.
+
+    The key in `.env` is otherwise unused: the MCP client reads only the stored
+    config row. Without this, a fresh database (e.g. a new Docker volume) runs
+    analysis with no regulation grounding. Failures are logged, not raised, so
+    the app still starts.
+    """
+    llm = get_settings().llm
+    if not llm.legal_knowledge_api_key:
+        return
+    session = get_session_factory()()
+    try:
+        seeded = seed_config_if_empty(
+            session,
+            config=LegalKnowledgeApiConfigInput(
+                endpoint=llm.legal_knowledge_api_endpoint,
+                api_key=llm.legal_knowledge_api_key,
+                rate_limit_per_sec=llm.legal_knowledge_api_rate_limit_per_sec,
+                timeout_seconds=llm.legal_knowledge_api_timeout_seconds,
+                max_retries=llm.legal_knowledge_api_max_retries,
+                batch_max_items=llm.legal_knowledge_api_batch_max_items,
+            ),
+        )
+        if seeded:
+            logger.info("Legal_Knowledge_API config seeded from .env")
+    except Exception:
+        logger.exception("Could not seed Legal_Knowledge_API config from .env")
+    finally:
+        session.close()
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    _seed_legal_knowledge_api_config()
+    yield
+
 
 
 def create_app() -> FastAPI:
@@ -66,6 +116,7 @@ def create_app() -> FastAPI:
         title=settings.app_name,
         version=__version__,
         debug=settings.debug,
+        lifespan=_lifespan,
     )
 
     # Add CORS middleware to allow browser requests from the frontend

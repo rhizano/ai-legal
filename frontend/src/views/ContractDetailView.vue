@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, computed } from "vue";
+import { onMounted, onUnmounted, ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useConfirm } from "primevue/useconfirm";
 import Button from "primevue/button";
@@ -8,8 +8,9 @@ import Message from "primevue/message";
 import {
   analyzeContract,
   downloadContractFile,
+  getAnalysisStatus,
   getReview,
-  type AnalyzeResponse,
+  type AnalysisStatusResponse,
   type ReviewResponse,
 } from "@/lib/api";
 import { errMsg, downloadBlob } from "@/lib/errors";
@@ -56,6 +57,8 @@ const analyzeLabel = computed(() => {
 const review = ref<ReviewResponse | null>(null);
 const loadError = ref<string | null>(null);
 const busy = ref<string | null>(null);
+// True while Run Analysis is in progress (started here or found running on load).
+const analysisRunning = computed(() => busy.value === "analyze");
 const notice = ref<string | null>(null);
 
 async function load() {
@@ -69,26 +72,62 @@ async function load() {
   }
 }
 
+// The backend runs analysis in the background (POST returns 202 at once), so the
+// page polls the run status until it ends, then reloads the review data.
+const POLL_INTERVAL_MS = 3000;
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+let unmounted = false;
+
+function describeRun(state: AnalysisStatusResponse, hadFailedBefore: boolean): string {
+  if (state.last_error) return `Analisis gagal — ${state.last_error}`;
+  const res = state.last_result;
+  if (!res) return "Analisis selesai.";
+  const failed = res.clauses_failed > 0 ? ` ${res.clauses_failed} klausul gagal.` : "";
+  if (res.mode === "full_rerun") {
+    return `Analisis ulang seluruh klausul selesai (data sebelumnya dibersihkan): ${res.clauses_total} klausul dianalisis.${failed}`;
+  }
+  if (hadFailedBefore) {
+    return `Analisis ulang ${res.clauses_evaluated ?? res.clauses_total} klausul gagal selesai.${failed}`;
+  }
+  return `Analisis selesai: ${res.clauses_total} klausul.${failed}`;
+}
+
+function watchAnalysis(hadFailedBefore: boolean) {
+  busy.value = "analyze";
+  const tick = async () => {
+    pollTimer = null;
+    if (unmounted) return;
+    try {
+      const state = await getAnalysisStatus(id.value);
+      if (unmounted) return;
+      if (state.running) {
+        pollTimer = setTimeout(tick, POLL_INTERVAL_MS);
+        return;
+      }
+      notice.value = describeRun(state, hadFailedBefore);
+      await load();
+    } catch (err) {
+      if (unmounted) return;
+      notice.value = `Gagal memeriksa status analisis — ${errMsg(err)}`;
+    }
+    busy.value = null;
+  };
+  void tick();
+}
+
 async function doAnalyze() {
   if (!id.value) return;
   busy.value = "analyze";
-  notice.value = null;
+  notice.value = "Analisis berjalan di background. Halaman ini akan diperbarui setelah selesai.";
+  const hadFailedBefore = hasFailedClauses.value;
   try {
-    const res: AnalyzeResponse = await analyzeContract(id.value);
-    const failed = res.clauses_failed > 0 ? ` ${res.clauses_failed} klausul gagal.` : "";
-    notice.value =
-      res.mode === "full_rerun"
-        ? `Analisis ulang seluruh klausul selesai (data sebelumnya dibersihkan): ${res.clauses_total} klausul dianalisis.${failed}`
-        : hasFailedClauses.value
-          ? `Analisis ulang ${res.clauses_evaluated ?? res.clauses_total} klausul gagal selesai.${failed}`
-          : `Analisis selesai: ${res.clauses_total} klausul.${failed}`;
-    await load();
+    await analyzeContract(id.value);
   } catch (err) {
     notice.value = `Analisis gagal — ${errMsg(err)}`;
-    await load();
-  } finally {
     busy.value = null;
+    return;
   }
+  watchAnalysis(hadFailedBefore);
 }
 
 function runAnalyze() {
@@ -119,7 +158,8 @@ function runAnalyze() {
       header: "Analisis ulang seluruh dokumen?",
       message:
         "SEMUA hasil analisis sebelumnya akan dihapus, termasuk validasi (accepted/rejected), " +
-        "feedback, dan keputusan redline. Seluruh klausul akan dianalisis ulang dari awal dan " +
+        "feedback, dan keputusan redline. Dokumen dipecah ulang menjadi klausul dari file asli, lalu " +
+        "seluruh klausul dianalisis ulang dari awal dan " +
         "memanggil kembali MCP/LLM sehingga memakai kredit lagi. Lanjutkan?",
       acceptLabel: "Re-analyze",
       rejectLabel: "Cancel",
@@ -135,7 +175,7 @@ function runAnalyze() {
   void doAnalyze();
 }
 function openReview() {
-  if (!id.value) return;
+  if (!id.value || analysisRunning.value) return;
   // Check if Run Analysis has been performed at least once
   if (!hasPriorAnalysis.value) {
     confirm.require({
@@ -157,7 +197,7 @@ function openReview() {
 }
 
 function openApprovalSummary() {
-  if (!id.value) return;
+  if (!id.value || analysisRunning.value) return;
   // Check if Run Analysis has been performed at least once
   if (!hasPriorAnalysis.value) {
     confirm.require({
@@ -197,7 +237,17 @@ async function downloadOriginal() {
 // The exportAuditReport API in @/lib/api is unchanged; re-add a handler here
 // and restore the buttons when the export is tested.
 
-onMounted(load);
+onMounted(async () => {
+  await load();
+  // A run started earlier (or before a page reload) keeps the button busy until it ends.
+  const state = await getAnalysisStatus(id.value).catch(() => null);
+  if (state?.running) watchAnalysis(hasFailedClauses.value);
+});
+
+onUnmounted(() => {
+  unmounted = true;
+  if (pollTimer !== null) clearTimeout(pollTimer);
+});
 </script>
 
 <template>
@@ -270,12 +320,14 @@ onMounted(load);
       label="Open Review"
       icon="pi pi-eye"
       outlined
+      :disabled="analysisRunning"
       @click="openReview"
     />
     <Button
       label="Approval Summary"
       icon="pi pi-check-square"
       outlined
+      :disabled="analysisRunning"
       @click="openApprovalSummary"
     />
     <!--

@@ -224,11 +224,33 @@ export interface AnalyzeResponse {
   mode?: "retry_failed" | "full_rerun";
 }
 
-/** POST /contracts/{id}/analyze — run clause-by-clause analysis. */
-export function analyzeContract(id: string, o?: Opt): Promise<AnalyzeResponse> {
-  return requestJson<AnalyzeResponse>(
+/** 202 response of POST /contracts/{id}/analyze: the run started in the background. */
+export interface AnalyzeAcceptedResponse {
+  contract_id: string;
+  status: string;
+}
+/** POST /contracts/{id}/analyze — start clause-by-clause analysis in the background. */
+export function analyzeContract(id: string, o?: Opt): Promise<AnalyzeAcceptedResponse> {
+  return requestJson<AnalyzeAcceptedResponse>(
     `/contracts/${encodeURIComponent(id)}/analyze`,
     { method: "POST" },
+    base(o),
+    impl(o),
+  );
+}
+/** GET /contracts/{id}/analysis-status response. */
+export interface AnalysisStatusResponse {
+  running: boolean;
+  started_at?: string | null;
+  finished_at?: string | null;
+  last_result?: AnalyzeResponse | null;
+  last_error?: string | null;
+}
+/** GET /contracts/{id}/analysis-status — poll the background analysis run. */
+export function getAnalysisStatus(id: string, o?: Opt): Promise<AnalysisStatusResponse> {
+  return requestJson<AnalysisStatusResponse>(
+    `/contracts/${encodeURIComponent(id)}/analysis-status`,
+    {},
     base(o),
     impl(o),
   );
@@ -614,6 +636,27 @@ export async function downloadRevisedDocument(
   const filename = match
     ? decodeURIComponent(match[1])
     : `revised-${id}.docx`;
+  const formattingPreserved =
+    res.headers.get("x-formatting-preserved") !== "false";
+  return { blob, filename, formattingPreserved };
+}
+/**
+ * GET /contracts/{id}/final-document — the final .docx of a completed review:
+ * only accepted amendments applied, no Track Changes, no comments.
+ */
+export async function downloadFinalDocument(
+  id: string,
+  o?: Opt,
+): Promise<{ blob: Blob; filename: string; formattingPreserved: boolean }> {
+  const res = await impl(o)(
+    `${base(o)}/contracts/${encodeURIComponent(id)}/final-document`,
+    { method: "GET", headers: authHeaders() },
+  );
+  if (!res.ok) throw new ApiError(res.status, await readError(res));
+  const blob = await res.blob();
+  const disposition = res.headers.get("content-disposition") ?? "";
+  const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  const filename = match ? decodeURIComponent(match[1]) : `final-${id}.docx`;
   const formattingPreserved =
     res.headers.get("x-formatting-preserved") !== "false";
   return { blob, filename, formattingPreserved };

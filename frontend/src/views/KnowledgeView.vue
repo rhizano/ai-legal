@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import Button from "primevue/button";
@@ -18,6 +18,13 @@ import {
   downloadArticleFile,
 } from "@/lib/api";
 import { errMsg, downloadBlob } from "@/lib/errors";
+import {
+  describeParsed,
+  hasStructure,
+  matchArticle,
+  matchRegulation,
+  parseQuery,
+} from "@/utils/documentSearch";
 
 interface RegulationItem {
   regulation_id: string;
@@ -52,6 +59,17 @@ const articles = ref<ArticleItem[]>([]);
 const monitoringError = ref<string | null>(null);
 const loadingDocuments = ref(false);
 const searchDocuments = ref("");
+// "perda no 1 tahun 2026 pasal 24" is read as jenis/nomor/tahun/pasal + keywords.
+const parsedSearch = computed(() => parseQuery(searchDocuments.value));
+const searchReading = computed(() =>
+  hasStructure(parsedSearch.value) ? describeParsed(parsedSearch.value) : "",
+);
+const filteredRegulations = computed(() =>
+  regulations.value.filter((r) => matchRegulation(r, parsedSearch.value)),
+);
+const filteredArticles = computed(() =>
+  articles.value.filter((a) => matchArticle(a, parsedSearch.value)),
+);
 const regulationRows = ref(10);
 const articleRows = ref(10);
 const rowsPerPageOptions = [10, 25, 50, 100];
@@ -170,12 +188,20 @@ async function saveClause() {
     <div class="form-row" style="margin-bottom: 1rem">
       <InputText
         v-model="searchDocuments"
-        placeholder="Search by judul, nomor, sumber..."
+        placeholder="Cari judul, atau mis. perda no 1 tahun 2026 pasal 24"
         aria-label="Search documents"
         style="flex: 1"
       />
       <Button label="Refresh" icon="pi pi-refresh" @click="loadDocuments" :loading="loadingDocuments" />
     </div>
+    <p
+      v-if="searchReading"
+      class="muted"
+      data-testid="search-reading"
+      style="margin: -0.5rem 0 1rem; font-size: 0.85rem"
+    >
+      Dibaca sebagai: {{ searchReading }}
+    </p>
 
     <Message v-if="monitoringError" severity="error" :closable="false">
       {{ monitoringError }}
@@ -183,13 +209,9 @@ async function saveClause() {
 
     <!-- Regulations Table -->
     <div style="margin-bottom: 2rem">
-      <h3 style="font-size: 0.95rem; margin-bottom: 0.75rem; font-weight: 600">Regulations ({{ regulations.length }})</h3>
+      <h3 style="font-size: 0.95rem; margin-bottom: 0.75rem; font-weight: 600">Regulations ({{ filteredRegulations.length }}{{ searchDocuments.trim() ? ` dari ${regulations.length}` : "" }})</h3>
       <DataTable
-        :value="regulations.filter(r => 
-          !searchDocuments || 
-          r.judul.toLowerCase().includes(searchDocuments.toLowerCase()) ||
-          r.nomor.toLowerCase().includes(searchDocuments.toLowerCase())
-        )"
+        :value="filteredRegulations"
         :loading="loadingDocuments"
         paginator
         :rows="regulationRows"
@@ -253,13 +275,9 @@ async function saveClause() {
 
     <!-- Articles Table -->
     <div>
-      <h3 style="font-size: 0.95rem; margin-bottom: 0.75rem; font-weight: 600">Articles ({{ articles.length }})</h3>
+      <h3 style="font-size: 0.95rem; margin-bottom: 0.75rem; font-weight: 600">Articles ({{ filteredArticles.length }}{{ searchDocuments.trim() ? ` dari ${articles.length}` : "" }})</h3>
       <DataTable
-        :value="articles.filter(a => 
-          !searchDocuments || 
-          a.judul.toLowerCase().includes(searchDocuments.toLowerCase()) ||
-          a.sumber.toLowerCase().includes(searchDocuments.toLowerCase())
-        )"
+        :value="filteredArticles"
         :loading="loadingDocuments"
         paginator
         :rows="articleRows"

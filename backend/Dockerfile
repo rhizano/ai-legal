@@ -62,7 +62,8 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
 
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
-# One uvicorn process (analysis runs inside the request), no --reload.
+# One uvicorn process: Run Analysis jobs and their status (app/services/analysis_jobs.py)
+# live in its memory, so a second worker would not see them. No --reload.
 # X-Forwarded-* headers are trusted only from 127.0.0.1 (uvicorn default), so
 # a client cannot choose the IP that appears in the access log. The log shows
 # the frontend container as the client.

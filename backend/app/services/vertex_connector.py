@@ -47,6 +47,7 @@ from app.services.gemini_connector import (
     _require_https,
 )
 from app.services.llm_connector import LLMConnector, ZDRError, get_llm_connector
+from app.services.language import clause_language
 from app.services.logging_utils import get_or_create_request_id, log_llm_call
 from app.services.reranking import RankedCandidate
 from app.services.risk_classification import RiskClassificationError, RiskJudgment
@@ -365,7 +366,7 @@ class VertexAIClient:
             text, in_tok, out_tok = self._generate(
                 _build_judge_payload(clause_text, evidence), zdr_payload=clause_text
             )
-            judgment = _parse_judgment(text)
+            judgment = _parse_judgment(text, clause_language(clause_text))
             return judgment
         except (RiskClassificationError, ZDRError) as exc:
             # ZDR blocks stay distinguishable for callers (Kebutuhan 21.2).

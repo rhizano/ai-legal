@@ -205,9 +205,9 @@ def test_segment_or_raise_returns_segments_on_success() -> None:
 # ===========================================================================
 
 
-def test_trailing_top_level_node_is_attached_to_last_pasal() -> None:
-    # Build a tree where a Judul node appears at the top level *after* a Pasal
-    # (not nested under it). Its text must still land in exactly one segment.
+def test_trailing_top_level_node_is_kept_but_split_off_from_last_pasal() -> None:
+    # A Judul node at the top level *after* a Pasal. Its text must land in exactly
+    # one segment, but a bare "LAMPIRAN" heading is not part of Pasal 1.
     tree = DocumentTree()
     tree.root.add(DocumentNode(kind=NodeKind.PASAL, text="Pasal 1", identifier="Pasal 1"))
     tree.root.add(DocumentNode(kind=NodeKind.JUDUL, text="LAMPIRAN"))
@@ -215,12 +215,163 @@ def test_trailing_top_level_node_is_attached_to_last_pasal() -> None:
     result = segment(tree)
 
     assert result.ok
-    # Single Pasal → single segment carrying both the Pasal and the trailing node.
-    assert len(result.segments) == 1
-    assert "Pasal 1" in result.segments[0].text
-    assert "LAMPIRAN" in result.segments[0].text
+    assert [s.text for s in result.segments] == ["Pasal 1", "LAMPIRAN"]
+    assert [s.analyzable for s in result.segments] == [True, False]
+    assert result.segments[1].skip_reason == "lampiran"
     # Partition still holds against the tree's full text.
-    assert result.segments[0].text == tree.full_text()
+    assert "\n".join(s.text for s in result.segments) == tree.full_text()
+    assert [s.text for s in result.analyzable_segments] == ["Pasal 1"]
+
+
+# ===========================================================================
+# Text that does not belong to a Pasal is split off and not analyzed
+# ===========================================================================
+
+
+def _segments_of(text: str):  # noqa: ANN202
+    tree = build_tree_from_pages([ParsedPage(number=1, has_text_layer=True, text=text)])
+    result = segment(tree)
+    assert result.ok
+    # The partition invariant holds whatever is split off.
+    assert "\n".join(s.text for s in result.segments) == tree.full_text()
+    return result
+
+
+def test_signature_block_and_attachment_are_not_part_of_last_pasal() -> None:
+    result = _segments_of(
+        "PERJANJIAN KERJA\n"
+        "Pasal 1\n"
+        "Pekerja wajib menjaga kerahasiaan.\n"
+        "Pasal 2\n"
+        "Perselisihan diselesaikan melalui musyawarah.\n"
+        "Demikian perjanjian ini dibuat dan ditandatangani oleh Para Pihak.\n"
+        "Jakarta, 12 Januari 2026\n"
+        "PIHAK PERTAMA\n"
+        "PIHAK KEDUA\n"
+        "Materai\n"
+        "(__________)\n"
+        "LAMPIRAN 1\n"
+        "Daftar Harga Barang dan Jasa yang dibeli dari Pihak Kedua berikut ini.\n"
+    )
+
+    clauses = result.analyzable_segments
+    assert [c.text for c in clauses] == [
+        "PERJANJIAN KERJA",
+        "Pasal 1\nPekerja wajib menjaga kerahasiaan.",
+        "Pasal 2\nPerselisihan diselesaikan melalui musyawarah.",
+    ]
+    assert [c.order_index for c in clauses] == [0, 1, 2]
+    skipped = {s.skip_reason for s in result.skipped_segments}
+    assert skipped == {"penutup"}
+    closing = next(s for s in result.skipped_segments if s.skip_reason == "penutup")
+    assert closing.text.startswith("Demikian perjanjian")
+    assert "Daftar Harga" in closing.text  # the attachment text stays in the partition
+
+
+def test_attachment_heading_alone_cuts_the_tail() -> None:
+    result = _segments_of(
+        "Pasal 1\nIsi pasal satu.\nLampiran A\n"
+        "Tabel tarif layanan yang berlaku bagi kedua belah pihak.\n"
+    )
+    assert [c.text for c in result.analyzable_segments] == ["Pasal 1\nIsi pasal satu."]
+    assert result.skipped_segments[0].skip_reason == "lampiran"
+
+
+def test_signature_table_is_split_off() -> None:
+    result = _segments_of(
+        "Pasal 1\nIsi pasal satu.\n"
+        "| PIHAK PERTAMA | PIHAK KEDUA |\n| (________) | (________) |\n"
+    )
+    assert [c.text for c in result.analyzable_segments] == ["Pasal 1\nIsi pasal satu."]
+    assert result.skipped_segments[0].skip_reason == "penutup"
+
+
+def test_chapter_heading_between_pasal_is_not_part_of_previous_pasal() -> None:
+    result = _segments_of(
+        "Pasal 1\nIsi pasal satu.\nBAB II\nKETENTUAN KHUSUS\nPasal 2\nIsi pasal dua.\n"
+    )
+    assert [c.text for c in result.analyzable_segments] == [
+        "Pasal 1\nIsi pasal satu.",
+        "Pasal 2\nIsi pasal dua.",
+    ]
+    heading = result.skipped_segments[0]
+    assert heading.skip_reason == "heading"
+    assert heading.text == "BAB II\nKETENTUAN KHUSUS"
+
+
+def test_page_marker_at_end_of_pasal_is_split_off() -> None:
+    result = _segments_of(
+        "Pasal 1\nIsi pasal satu.\nHalaman 3 dari 10\nPasal 2\nIsi pasal dua.\n"
+    )
+    assert result.analyzable_segments[0].text == "Pasal 1\nIsi pasal satu."
+
+
+def test_pasal_own_title_line_is_kept() -> None:
+    result = _segments_of("Pasal 3\nJANGKA WAKTU\nPerjanjian berlaku satu tahun.\n")
+    assert result.analyzable_segments[0].text == (
+        "Pasal 3\nJANGKA WAKTU\nPerjanjian berlaku satu tahun."
+    )
+    assert result.skipped_segments == []
+
+
+def test_pasal_mentioning_lampiran_or_signature_in_a_sentence_is_untouched() -> None:
+    text = (
+        "Pasal 9\n"
+        "Lampiran ini merupakan bagian yang tidak terpisahkan dari perjanjian.\n"
+        "Addendum harus dibuat tertulis dan ditandatangani oleh Para Pihak.\n"
+        "Untuk PIHAK PERTAMA:\n"
+        "Alamat: Jalan Merdeka 1\n"
+    )
+    result = _segments_of(text)
+    assert result.skipped_segments == []
+    assert result.analyzable_segments[0].text == text.rstrip("\n")
+
+
+def test_lone_signature_label_without_a_block_is_not_a_boundary() -> None:
+    text = (
+        "Pasal 5\nPIHAK PERTAMA\n"
+        "menyerahkan barang kepada Pihak Kedua pada tanggal yang disepakati bersama.\n"
+    )
+    result = _segments_of(text)
+    assert result.skipped_segments == []
+
+
+def test_signature_text_only_trimmed_in_last_pasal() -> None:
+    result = _segments_of("Pasal 1\nIsi.\nPIHAK PERTAMA\nPIHAK KEDUA\nPasal 2\nIsi dua.\n")
+    # Pasal 1 is not the last Pasal, so nothing is cut at a signature-like line.
+    assert result.skipped_segments == []
+
+
+def test_preamble_stays_analyzable_because_domicile_is_read_from_it() -> None:
+    result = _segments_of(
+        "PERJANJIAN SEWA\nPT Maju, berkedudukan di Bandung\nPasal 1\nIsi.\n"
+    )
+    assert result.segments[0].is_preamble
+    assert result.segments[0].analyzable
+    assert [c.text for c in result.analyzable_segments][0].endswith("berkedudukan di Bandung")
+
+
+def test_closing_sentence_variants_start_the_tail() -> None:
+    closings = [
+        "Demikianlah Perjanjian ini ditandatangani oleh pejabat yang berwenang",
+        "Demikian Perjanjian ini dibuat dan ditandatangani",
+        "Sebagai bukti, Para Pihak menandatangani Perjanjian ini",
+        "Perjanjian ini dibuat dalam rangkap 2 (dua) bermeterai cukup",
+        "IN WITNESS WHEREOF, the parties have signed",
+    ]
+    for closing in closings:
+        result = _segments_of(
+            f"Pasal 17\nIsi tujuh belas.\nPasal 18\nPerselisihan diselesaikan musyawarah.\n"
+            f"{closing}\nDirektur Utama\nNama Pejabat\n"
+        )
+        last = result.analyzable_segments[-1]
+        assert last.text == "Pasal 18\nPerselisihan diselesaikan musyawarah.", closing
+        assert result.skipped_segments[0].text.startswith(closing), closing
+
+
+def test_perjanjian_ini_dibuat_dalam_bahasa_is_a_provision_not_a_closing() -> None:
+    text = "Pasal 18\nPerjanjian ini dibuat dalam bahasa Indonesia dan Inggris.\n"
+    assert _segments_of(text).skipped_segments == []
 
 
 # ===========================================================================
@@ -276,3 +427,24 @@ def test_segmentation_is_a_partition_over_arbitrary_documents(
     # Partition invariant: union of segment texts == full source text, no dupes.
     joined = "\n".join(s.text for s in result.segments)
     assert joined == tree.full_text()
+
+
+def test_trim_stored_pasal_text_drops_closing_and_attachments_of_last_pasal() -> None:
+    from app.services.clause_segmentation import trim_stored_pasal_text
+
+    stored = (
+        "PASAL 18\nLAIN-LAIN\nPihak Kedua wajib memenuhi segala kewajiban.\n"
+        "Demikianlah Perjanjian ini ditandatangani oleh pejabat yang berwenang.\n"
+        "| Nama | Andre | Evelyn |\n"
+        "LAMPIRAN  1\nBARANG\n| No | Kategori |\n"
+    )
+    assert trim_stored_pasal_text(stored, is_last=True) == (
+        "PASAL 18\nLAIN-LAIN\nPihak Kedua wajib memenuhi segala kewajiban."
+    )
+
+
+def test_trim_stored_pasal_text_keeps_closing_text_when_not_last() -> None:
+    from app.services.clause_segmentation import trim_stored_pasal_text
+
+    stored = "Pasal 3\nIsi.\nDemikianlah Perjanjian ini dibuat dan ditandatangani.\n"
+    assert trim_stored_pasal_text(stored, is_last=False) == stored.rstrip()

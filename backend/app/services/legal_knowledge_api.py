@@ -435,6 +435,20 @@ def save_config(
     )
 
 
+def seed_config_if_empty(session: Session, *, config: LegalKnowledgeApiConfigInput) -> bool:
+    """Save ``config`` only when no Legal_Knowledge_API config exists yet.
+
+    Used at startup to load the ``.env`` settings into a fresh database. Once a
+    row exists (saved on the Configuration page or seeded earlier), this does
+    nothing, so the stored row keeps precedence over ``.env``. Returns True when
+    a row was written.
+    """
+    if session.query(LegalKnowledgeApiConfig.id).first() is not None:
+        return False
+    save_config(session, config=config)
+    return True
+
+
 __all__ = [
     "IncompleteApiKeyError",
     "InvalidClientSettingError",
@@ -445,6 +459,7 @@ __all__ = [
     "LegalKnowledgeApiConfigView",
     "get_active_config",
     "save_config",
+    "seed_config_if_empty",
     "validate_api_key",
     "validate_endpoint",
 ]

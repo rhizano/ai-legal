@@ -28,6 +28,34 @@ const busy = ref(false);
 // contract_id currently being deleted (disables its row button).
 const deletingId = ref<string | null>(null);
 
+// Sorting is done here, not by the table, because a document that was never
+// analysed (analyzed_at null) must stay at the top in both directions. The
+// default is Analysed At descending: never-analysed first, then latest first.
+const sortField = ref<string>("analyzed_at");
+const sortOrder = ref<number>(-1);
+
+function compareValues(a: unknown, b: unknown, field: string): number {
+  if (field === "analyzed_at") {
+    return new Date(String(a)).getTime() - new Date(String(b)).getTime();
+  }
+  return String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
+}
+
+const sortedDocuments = computed(() => {
+  const field = sortField.value as keyof ReviewDocument;
+  const order = sortOrder.value === 1 ? 1 : -1;
+  return [...documents.value].sort((x, y) => {
+    const a = x[field];
+    const b = y[field];
+    const aNull = a === null || a === undefined || a === "";
+    const bNull = b === null || b === undefined || b === "";
+    if (aNull && bNull) return 0;
+    if (aNull) return -1; // null first, whatever the direction
+    if (bNull) return 1;
+    return order * compareValues(a, b, String(field));
+  });
+});
+
 // The Status column only carries information when it varies; hide it while
 // every listed document is "Sedang Berjalan".
 const IN_PROGRESS_STATUS = "Sedang Berjalan";
@@ -144,12 +172,13 @@ onMounted(load);
 
   <DataTable
     v-if="documents && documents.length > 0"
-    :value="documents"
+    :value="sortedDocuments"
     data-key="contract_id"
     class="card"
     striped-rows
-    sort-field="analyzed_at"
-    :sort-order="-1"
+    lazy
+    v-model:sort-field="sortField"
+    v-model:sort-order="sortOrder"
     responsive-layout="scroll"
   >
     <Column field="contract_name" header="Document Name" sortable style="min-width: 200px" />

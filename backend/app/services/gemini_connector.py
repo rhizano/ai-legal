@@ -15,6 +15,7 @@ from typing import Any
 
 from app.models.enums import IndexSourceType
 from app.services.embeddings import EmbeddingError
+from app.services.language import LANG_EN, LANG_ID, clause_language
 from app.services.norm_hierarchy import HIERARCHY_ORDERING_ID, UNKNOWN_RANK
 from app.services.norm_hierarchy import rank as norm_rank
 from app.services.reranking import RankedCandidate
@@ -178,6 +179,28 @@ _JUDGE_INSTRUCTIONS = (
 )
 
 
+# Appended for an English clause. The Indonesian instructions stay the
+# reasoning frame; only the language of the free-text fields changes.
+_ENGLISH_OUTPUT_RULE = (
+    "ATURAN BAHASA OUTPUT (WAJIB): klausa yang dinilai berbahasa Inggris. "
+    "Tulis SELURUH nilai \"masalah\", \"saran\", dan \"rationale\" dalam "
+    "bahasa Inggris (English) yang baku, tanpa mencampur bahasa Indonesia. "
+    "Nama dan identitas peraturan Indonesia (misalnya 'UU Nomor 8 Tahun 1999 "
+    "tentang Perlindungan Konsumen') ditulis sebagaimana aslinya. Nilai "
+    "\"tingkat\" tetap \"material\" atau \"minor\"."
+)
+
+
+def _judge_instructions(lang: str) -> str:
+    """Judge instructions with the free-text output language set to ``lang``."""
+    if lang != LANG_EN:
+        return _JUDGE_INSTRUCTIONS
+    english = _JUDGE_INSTRUCTIONS.replace(
+        "dalam bahasa Indonesia", "dalam bahasa Inggris (English)"
+    )
+    return f"{english}\n{_ENGLISH_OUTPUT_RULE}"
+
+
 _PREAMBLE_NOTE = (
     "CATATAN: blok klausa ini tampak sebagai judul/pembuka (preamble). Nilai "
     "HANYA isinya sendiri; jangan menilai fakta dari konteks kontrak.\n\n"
@@ -191,8 +214,9 @@ def _preamble_note(clause_text: str) -> str:
 def _build_judge_payload(
     clause_text: str, evidence: list[RankedCandidate]
 ) -> dict[str, Any]:
+    instructions = _judge_instructions(clause_language(clause_text))
     prompt = (
-        f"{_JUDGE_INSTRUCTIONS}\n\n{_preamble_note(clause_text)}"
+        f"{instructions}\n\n{_preamble_note(clause_text)}"
         f"KLAUSA:\n{clause_text}\n\n"
         f"BUKTI PERATURAN:\n{_evidence_block(evidence)}"
     )
@@ -227,7 +251,7 @@ def _extract_text(response: Mapping[str, Any]) -> str:
     raise GeminiError("Gemini response missing candidate text")
 
 
-def _parse_judgment(text: str) -> RiskJudgment:
+def _parse_judgment(text: str, lang: str = LANG_ID) -> RiskJudgment:
     try:
         obj = json.loads(text)
     except json.JSONDecodeError as exc:
@@ -254,7 +278,7 @@ def _parse_judgment(text: str) -> RiskJudgment:
                 if parsed is not None:
                     supporting.append(parsed)
     rationale = obj.get("rationale")
-    issues, material = _parse_issues(obj.get("issues"))
+    issues, material = _parse_issues(obj.get("issues"), lang)
     # A material drafting issue is the Yellow condition (Kebutuhan 13.3), even
     # if the model forgot to set the flag; minor issues stay suggestions only.
     if isinstance(obj.get("issues"), list) and any(
@@ -281,7 +305,7 @@ def _parse_judgment(text: str) -> RiskJudgment:
     )
 
 
-def _parse_issues(raw: Any) -> tuple[tuple[str, ...], bool]:
+def _parse_issues(raw: Any, lang: str = LANG_ID) -> tuple[tuple[str, ...], bool]:
     """Turn the judge's ``issues`` into display strings + "any material" flag.
 
     Accepts objects ``{tingkat, masalah, saran}`` (current prompt) and plain
@@ -306,7 +330,8 @@ def _parse_issues(raw: Any) -> tuple[tuple[str, ...], bool]:
             advice = str(item.get("saran") or "").strip()
             text = f"[{'Material' if is_material else 'Minor'}] {problem}"
             if advice:
-                text += f" Saran: {advice}"
+                label = "Suggestion" if lang == LANG_EN else "Saran"
+                text += f" {label}: {advice}"
             out.append(text)
     return tuple(out), material
 
